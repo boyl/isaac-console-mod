@@ -48,7 +48,7 @@ $gatePackage=@($gate.Packages | Where-Object { $_.Variant -eq $Language -and $_.
 if((Get-FileHash -LiteralPath $archive).Hash -ne $info.Archive.Sha256){throw 'Archive hash differs from verified build'}
 $mod=(Api '/games/thebindingofisaacrebirth/mods/140').data
 if($mod.id -ne '5553392713868' -or $mod.name.Trim() -ne 'Isaac Console  UI'){throw 'Nexus Mod identity mismatch'}
-$prior=(Api ('/games/thebindingofisaacrebirth/mod-file-versions/'+$profile.old)).data
+$prior=(Api ('/mod-file-versions/'+$profile.old)).data
 if($prior.file.id -ne $profile.id){throw 'Nexus update chain mismatch'}
 $versions=(Api ('/mod-files/'+$profile.id+'/versions')).data.versions
 if(@($versions|Where-Object version -eq $profile.version).Count){throw 'Target version already exists; inspect instead of uploading again'}
