@@ -16,8 +16,8 @@ def main():
     cases = [dict(scenario="j514_device_isolation", label=f"device isolation signed={signed}",
                   repPlus=True, signedKeyboardId=signed) for signed in (False, True)] + cases
     for folder, name, version in (
-        ("workshop-mod", "Isaac Chinese Console", "2.5.35"),
-        ("workshop-mod-en", "Console UI", "2.5.4-en.30"),
+        ("workshop-mod", "Isaac Chinese Console", "2.5.36"),
+        ("workshop-mod-en", "Console UI", "2.5.4-en.31"),
     ):
         runner.MOD_ROOT = root / folder
         for case in cases:

@@ -1,3 +1,5 @@
+> 2.5.4-en.31: The death menu fully covers the paper and Exit / Restart hints without the native companion. Closing restores the native screen. The Repentance+ R restart fade / black-screen issue remains.
+
 # Console UI — Workshop copy
 
 Use the description embedded in `metadata.xml` as the canonical Workshop page text.

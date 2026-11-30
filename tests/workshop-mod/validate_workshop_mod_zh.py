@@ -11,8 +11,8 @@ from PIL import Image
 from validate_hd_payload import validate_hd_payload
 
 
-DISPLAY_VERSION = "2.5.35"
-METADATA_VERSION = "2.5.35"
+DISPLAY_VERSION = "2.5.36"
+METADATA_VERSION = "2.5.36"
 WORKSHOP_ID = "3776882944"
 EXPECTED_PREVIEW_SHA256 = "E187031C27C032EB11DBD2943BC75A4067E2FEA250A155B8DB3B08F06CFDB7C9"
 
@@ -129,8 +129,8 @@ def main() -> int:
     if "lateOverlayEnabled = true" not in main_lua:
         fail("death menu requires the Lua late-render path")
     shader = root / "content/shaders.xml"
-    if hashlib.sha256(shader.read_bytes()).hexdigest() != "32dd0e1ff12f6c5fe5e87d18d2f7566f444ac212c6f8f70641cc37c218835f2f":
-        fail("late-render shader differs from the verified legacy passthrough resource")
+    if hashlib.sha256(shader.read_bytes()).hexdigest() != "757152ff46b94c22c671bf2aff8eab3c1c13426e1e8e9ebb05a95a71a3be523e":
+        fail("late-render shader differs from the verified death-depth resource")
 
     animation_root = ET.parse(root / "resources/gfx/ui/isaac_console_pixel.anm2").getroot()
     animation_info = animation_root.find("Info")

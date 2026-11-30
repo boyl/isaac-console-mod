@@ -8,7 +8,7 @@ local OfficialObjects = include("scripts.official_objects")
 ConsoleUI.pedestals = include("scripts.collectible_pedestals")
 ConsoleUI.keyboard = include("scripts.keyboard_input")
 
-local VERSION = "2.5.4-en.30"
+local VERSION = "2.5.4-en.31"
 local GRID_COLUMNS = 2
 local ITEMS_PER_PAGE = 8
 local CATEGORIES_PER_PAGE = 6
@@ -3636,10 +3636,10 @@ local function computeLayout(screenWidth, screenHeight)
   local pad = clamp(math.floor(shortSide * 0.012), 5, 12)
   local margin = clamp(math.floor(shortSide * 0.025), 8, 22)
   local panelX, panelY = margin, margin
-  -- Native Exit/Restart hints render after shaders. Keep the entire death
-  -- panel (including shadow) above their measured 80px logical-screen band.
-  local deathInset = state.runEndState == "game_over" and 80 or 0
-  local panelW, panelH = screenWidth - margin * 2, screenHeight - margin * 2 - deathInset
+  -- The late shader suppresses native corner hints through depth, so the
+  -- death menu uses the same full panel bounds as the ordinary menu.
+  local deathLayout = state.runEndState == "game_over"
+  local panelW, panelH = screenWidth - margin * 2, screenHeight - margin * 2
 
   local widestCategory = math.max(
     safeTextWidth(geometryBody, "ISAAC TOOLS"),
@@ -3659,7 +3659,7 @@ local function computeLayout(screenWidth, screenHeight)
   local categoryRowH = line10 + pad
   local categoryNavH = line10 + pad * 2
   local categoryTop = panelY + categoryHeaderH
-  CATEGORIES_PER_PAGE = deathInset > 0 and math.max(1, math.min(6,
+  CATEGORIES_PER_PAGE = deathLayout and math.max(1, math.min(6,
     math.floor((panelH - categoryHeaderH - categoryNavH - pad * 2) / categoryRowH))) or 6
   state.categoryPage = math.floor((state.categoryIndex - 1) / CATEGORIES_PER_PAGE) + 1
   local categoryNavY = categoryTop + CATEGORIES_PER_PAGE * categoryRowH + pad
@@ -3678,7 +3678,7 @@ local function computeLayout(screenWidth, screenHeight)
   local footerY = panelY + panelH - footerH
   local gridY = panelY + headerH
   local gridH = math.max(1, footerY - gridY - pad)
-  local pageSize = deathInset > 0 and GRID_COLUMNS * math.max(1, math.min(4,
+  local pageSize = deathLayout and GRID_COLUMNS * math.max(1, math.min(4,
     math.floor((gridH + pad) / (line10 + pad * 3)))) or 8
   if pageSize ~= ITEMS_PER_PAGE then
     local selected = (state.page - 1) * ITEMS_PER_PAGE + state.selection - 1
@@ -4475,15 +4475,19 @@ local function onRender()
 end
 
 function Presentation.onLateOverlayShader(_, shaderName)
-  if not Presentation.lateOverlayEnabled then return nil end
-  if shaderName ~= "IsaacConsoleLateOverlay"
-      or state.runEndState ~= "game_over" or not state.open then return nil end
+  if shaderName ~= "IsaacConsoleLateOverlay" and shaderName ~= "IsaacConsoleLateOverlayDepth" then
+    return nil
+  end
+  if not Presentation.lateOverlayEnabled
+      or state.runEndState ~= "game_over" or not state.open then return { MenuDepth = 0 } end
+  -- Shader enumeration does not follow XML order. The first observed pass lets
+  -- queued menu draws complete; the following pass blocks the later native UI.
   local frame = Isaac.GetFrameCount()
-  if Presentation.lastLateOverlayFrame == frame then return nil end
+  if Presentation.lastLateOverlayFrame == frame then return { MenuDepth = 1 } end
   Presentation.lastLateOverlayFrame = frame
   loadCompleteCatalog()
   Presentation.renderMenuSurface(visibleEntries())
-  return nil
+  return { MenuDepth = 0 }
 end
 
 lifecycleDispatcher.dispatch = function()

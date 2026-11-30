@@ -54,8 +54,8 @@ def main() -> int:
     run([sys.executable, str(TEST_ROOT / "run_j514_input_tests.py")])
     run([sys.executable, str(TEST_ROOT / "test_legacy_shader_upgrade.py")])
     profiles = (
-        ("workshop-mod", "Isaac Chinese Console", "2.5.35"),
-        ("workshop-mod-en", "Console UI", "2.5.4-en.30"),
+        ("workshop-mod", "Isaac Chinese Console", "2.5.36"),
+        ("workshop-mod-en", "Console UI", "2.5.4-en.31"),
     )
     run([sys.executable, str(TEST_ROOT / "run_item_icon_tests.py")])
     for directory, mod_name, version in profiles:

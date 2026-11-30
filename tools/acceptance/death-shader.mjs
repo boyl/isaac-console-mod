@@ -2,9 +2,11 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-export async function* runDeathShaderAcceptance({sky, window, logPath, screenshotDir, outputDir, version}) {
+export async function* runDeathShaderAcceptance({sky, window, logPath, screenshotDir, outputDir, version, currentSave = false}) {
   await fs.mkdir(outputDir, {recursive: false});
-  const result = {status: 'FAIL', version, native: 'NOT_CHECKED', screenshots: [], checks: [], visual: 'NOT_RUN'};
+  const result = {status: 'FAIL', version, runMode: currentSave ? 'current-save' : 'fixed-seed', native: 'NOT_CHECKED', screenshots: [], checks: [], visual: 'NOT_RUN'};
+  const startEvidence = currentSave ? '[DeathLayerProbe] START active=true' : 'START active=true continued=false';
+  const nativeEvidence = currentSave ? 'native_pause=false native_death=false' : 'NATIVE pause=false death=false';
   const offset = (await fs.readFile(logPath, 'utf8')).length;
   const log = async () => (await fs.readFile(logPath, 'utf8')).slice(offset);
   const key = async key => {
@@ -49,12 +51,12 @@ export async function* runDeathShaderAcceptance({sky, window, logPath, screensho
     if(window.title!=='Binding of Isaac: Repentance+ v1.9.7.20') throw new Error('Uncalibrated runtime');
     if(!(await fs.readFile(logPath,'utf8')).includes(version)) throw new Error('Expected Mod version not loaded');
     await key('F9');
-    await waitLog('START active=true continued=false');
-    await waitLog('NATIVE pause=false death=false'); result.native='ABSENT';
-    yield {phase:'seed', native:result.native};
+    await waitLog(startEvidence);
+    await waitLog(nativeEvidence); result.native='ABSENT';
+    yield {phase:currentSave ? 'current-save-restart' : 'seed', native:result.native};
     await key('F6'); await capture('alive-menu'); await key('F6');
     yield {phase:'alive-menu'};
-    await key('F7'); await waitLog('DEATH requested via TakeDamage'); await waitLog('END gameOver=true');
+    await key('F7'); await waitLog(currentSave ? '[DeathLayerProbe] DEATH TakeDamage' : 'DEATH requested via TakeDamage'); await waitLog('END gameOver=true');
     result.checks.push('real damage path reached Game Over; no spawn command');
     await sleep(2000); await capture('death');
     yield {phase:'death'};
@@ -66,9 +68,9 @@ export async function* runDeathShaderAcceptance({sky, window, logPath, screensho
     yield {phase:'new-run'};
     await key('F6'); await capture('new-run-menu'); await key('F6');
     const delta=await log();
-    if((delta.match(/START active=true continued=false/g)||[]).length!==2) throw new Error('New-run boundary missing');
+    if(delta.split(startEvidence).length - 1 !== 2) throw new Error('New-run boundary missing');
     if(/ERR\]|Lua Error|stack traceback/i.test(delta)) throw new Error('Lua error in live log');
-    result.checks.push('two fixed-seed runs loaded without native exports or Lua error');
+    result.checks.push(`two ${currentSave ? 'current-save' : 'fixed-seed'} runs loaded without native exports or Lua error`);
     result.status='AWAITING_VISUAL_REVIEW';
   } catch(error) {result.error=error.message;}
   finally {

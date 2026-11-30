@@ -6,7 +6,7 @@
 
 当前源码恢复 Lua Shader 死亡菜单置顶，不依赖原生暂停组件。**已知缺陷：Repentance+ 长按 R 重开可能渐暗异常或瞬间黑屏，即使菜单关闭也可能出现。** 本次恢复保留该缺陷；详细取舍与回退说明见 [Shader 兼容记录](docs/rep-plus-shader-workaround.md)。
 
-死亡状态下菜单会为原生“退出”“重开”提示留出底部空间，并按可用高度调整分页，避免角落遮挡；正常游戏保持原布局。
+当前版本使用两遍 Lua Shader 完整覆盖死亡遗书及底部“退出”“重开”提示，关闭菜单后恢复原生界面，不依赖原生暂停组件。已在 J514 中英文候选实测；具体证据及其他运行时的验证边界见 [修复记录](docs/specs/death-fullscreen-lua.md)。正常游戏保持原布局。
 
 ## 可选原生暂停组件安装
 
@@ -16,8 +16,8 @@
 
 ## 目录
 
-- `workshop-mod/`：中文版正式源码，当前版本 `2.5.35`，Workshop ID `3776882944`。
-- `workshop-mod-en/`：英文版正式源码，当前内部版本 `2.5.4-en.30`、metadata `2.5.4.30`，Workshop ID `3779128726`。
+- `workshop-mod/`：中文版正式源码，当前版本 `2.5.36`，Workshop ID `3776882944`。
+- `workshop-mod-en/`：英文版正式源码，当前内部版本 `2.5.4-en.31`、metadata `2.5.4.31`，Workshop ID `3779128726`。
 - `tests/workshop-mod/`：中英文 Lua Mock、冷启动回归和双语发布负载验证器。
 - `tools/build-workshop-mod.ps1`：中英文显式允许列表构建脚本。
 - `tools/build-nexus-mod.ps1`、`tools/verify-nexus-packages.ps1`：Nexus 发布包构建与整链路校验。
@@ -76,7 +76,7 @@ Nexus 发布优先使用官方 Upload API 更新现有文件链，页面正文�
   -PythonPath 'C:\Users\lw\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe'
 ```
 
-该入口先跑双语源码回归、构建两个 Workshop 候选并用现有校验器验证，再用 `tools/build-nexus-mod.ps1` 生成 Nexus 包：`dist/nexus-packages/IsaacChineseConsole-2.5.35-Nexus.zip`（中文）与 `dist/nexus-packages/ConsoleUI-2.5.4.30-Nexus.zip`（英文），zip 顶层只有一个 Mod 文件夹，并可被同一组校验器直接校验解包结果。构建脚本要求工作树无未提交的已跟踪改动且 `origin/main` 与本地 HEAD 一致（只有显式传 `-AllowUnpushedHead` 才允许例外），`*-BUILD-INFO.json` 记录来源提交、Mod 目录、版本、Workshop ID、包 SHA-256 与逐文件 SHA-256。
+该入口先跑双语源码回归、构建两个 Workshop 候选并用现有校验器验证，再用 `tools/build-nexus-mod.ps1` 生成 Nexus 包：`dist/nexus-packages/IsaacChineseConsole-2.5.36-Nexus.zip`（中文）与 `dist/nexus-packages/ConsoleUI-2.5.4.31-Nexus.zip`（英文），zip 顶层只有一个 Mod 文件夹，并可被同一组校验器直接校验解包结果。构建脚本要求工作树无未提交的已跟踪改动且 `origin/main` 与本地 HEAD 一致（只有显式传 `-AllowUnpushedHead` 才允许例外），`*-BUILD-INFO.json` 记录来源提交、Mod 目录、版本、Workshop ID、包 SHA-256 与逐文件 SHA-256。
 
 页面字段与可复制文案见 [NEXUS_UPLOAD.md](NEXUS_UPLOAD.md)；网页上传步骤与安全约定见 [tools/nexus/README.md](tools/nexus/README.md)。
 

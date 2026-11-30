@@ -1,4 +1,4 @@
-# Nexus Mods 上传说明 · 2.5.35（中文） / 2.5.4.30（英文）
+# Nexus Mods 上传说明 · 2.5.36（中文） / 2.5.4.31（英文）
 
 本文件记录把 `Isaac Chinese Console`（中文）与 `Console UI`（英文）发布到 Nexus Mods 所需的**页面字段、可复制文案、内容与授权检查、发布顺序和上传后核验**。发布包只能由本仓库脚本从已推送的提交生成；本文件不构成上传授权。
 
@@ -23,8 +23,8 @@
 
 | 文件 | 内容 |
 | --- | --- |
-| `IsaacChineseConsole-2.5.35-Nexus.zip` | 中文包，顶层 `isaac_chinese_console_workshop/`，文件数见 BUILD-INFO |
-| `ConsoleUI-2.5.4.30-Nexus.zip` | 英文包，顶层 `console_ui_workshop/`，文件数见 BUILD-INFO |
+| `IsaacChineseConsole-2.5.36-Nexus.zip` | 中文包，顶层 `isaac_chinese_console_workshop/`，文件数见 BUILD-INFO |
+| `ConsoleUI-2.5.4.31-Nexus.zip` | 英文包，顶层 `console_ui_workshop/`，文件数见 BUILD-INFO |
 | `<Slug>-<版本>-BUILD-INFO.json` | 来源提交、来源仓库、语言变体、Mod 注册名、目录、版本、Workshop ID、包 SHA-256、逐文件 SHA-256 |
 | `<Slug>-<版本>.sha256` | 包文件的校验行 |
 
@@ -36,7 +36,7 @@
 | --- | --- |
 | 游戏分区 | The Binding of Isaac（`thebindingofisaacrebirth`） |
 | Mod name / 页面标题 | `Isaac Console  UI`（保留现有页面名称） |
-| Version | `2.5.35`（英文包为 `2.5.4.30`，在 File 条目里写） |
+| Version | `2.5.36`（英文包为 `2.5.4.31`，在 File 条目里写） |
 | Summary（英文为主） | 见第 3 节 |
 | Category | 优先 `User Interface`；该游戏分区若没有界面类目则选 `Miscellaneous`（按站点实际类目名选择，不要自造） |
 | Tags | 语言：`English`、`Chinese`（简体）；玩法：`User Interface` / `Gameplay` / `Utility` / `Singleplayer`；若站点提供 `AI-Generated Content` 标签则必须勾选（本 Mod 代码与中英文文案由 AI 辅助生成，见第 5 节） |
@@ -50,8 +50,8 @@ Files 区块两个 **Main Files**：
 
 | File name | File version | File category | File description |
 | --- | --- | --- | --- |
-| `Isaac Chinese Console 2.5.35 (Chinese)` | `2.5.35` | Main Files | 中文界面。解压后把顶层文件夹 `isaac_chinese_console_workshop` 放进 Mods 目录；与英文包同时只启用一个。 |
-| `Console UI 2.5.4.30 (English)` | `2.5.4.30` | Main Files | English interface. Extract the top-level `console_ui_workshop` folder into your Mods folder. Enable only one language build at a time. |
+| `Isaac Chinese Console 2.5.36 (Chinese)` | `2.5.36` | Main Files | 中文界面。解压后把顶层文件夹 `isaac_chinese_console_workshop` 放进 Mods 目录；与英文包同时只启用一个。 |
+| `Console UI 2.5.4.31 (English)` | `2.5.4.31` | Main Files | English interface. Extract the top-level `console_ui_workshop` folder into your Mods folder. Enable only one language build at a time. |
 
 ## 3. 可复制的摘要
 
@@ -78,8 +78,8 @@ Nexus 说明编辑器右上角的 `[ ]` 按钮可切到 BBCode 源码，粘完�
 
 [b]Two language builds are included - install only one of them[/b]
 [list]
-[*][b]IsaacChineseConsole-2.5.35-Nexus.zip[/b] - Chinese interface (mod folder: isaac_chinese_console_workshop)
-[*][b]ConsoleUI-2.5.4.30-Nexus.zip[/b] - English interface (mod folder: console_ui_workshop)
+[*][b]IsaacChineseConsole-2.5.36-Nexus.zip[/b] - Chinese interface (mod folder: isaac_chinese_console_workshop)
+[*][b]ConsoleUI-2.5.4.31-Nexus.zip[/b] - English interface (mod folder: console_ui_workshop)
 [/list]
 Both builds use the same F6 / L3 open shortcut and the same save data layout, but each keeps its own folder and register name. Enabling both at once makes them compete for the same shortcut, so pick one.
 
@@ -130,7 +130,7 @@ No installer, no PowerShell and no external tool is required.
 [/list]
 
 [b]Compatibility[/b]
-Supports Repentance, Repentance+ and REPENTOGON. This release was tested in Repentance+ J514 with both languages. The death menu uses a Lua shader without requiring Native Pause, reserves space for Exit/Restart prompts and adjusts paging to the available height. Older runtime paths remain supported but were not all retested in game for this release. [b]Known issue:[/b] holding R to restart in Repentance+ may cause an abnormal fade or instant black screen, even with the menu closed. This shader limitation remains.
+Supports Repentance, Repentance+ and REPENTOGON. This release was tested in Repentance+ J514 with both languages. The Lua shader fully covers the death paper and Exit/Restart hints without requiring Native Pause; closing the menu restores the native screen. Older runtime paths remain supported but were not all retested in game for this release. [b]Known issue:[/b] holding R to restart in Repentance+ may cause an abnormal fade or instant black screen, even with the menu closed. This shader limitation remains.
 
 [b]Limits[/b]
 This is a local debug and entertainment tool that changes the current run. Do not use it in daily challenges or online co-op, and back up important saves first. It does not access the network and does not launch external programs. For bug reports, include the game version, DLC/runtime, enabled Mod list and the relevant lines from log.txt.
@@ -150,8 +150,8 @@ This is a local debug and entertainment tool that changes the current run. Do no
 
 [b]本页包含中英两个语言包，只安装其中一个[/b]
 [list]
-[*][b]IsaacChineseConsole-2.5.35-Nexus.zip[/b] - 中文界面（Mod 文件夹：isaac_chinese_console_workshop）
-[*][b]ConsoleUI-2.5.4.30-Nexus.zip[/b] - 英文界面（Mod 文件夹：console_ui_workshop）
+[*][b]IsaacChineseConsole-2.5.36-Nexus.zip[/b] - 中文界面（Mod 文件夹：isaac_chinese_console_workshop）
+[*][b]ConsoleUI-2.5.4.31-Nexus.zip[/b] - 英文界面（Mod 文件夹：console_ui_workshop）
 [/list]
 两个包使用相同的 F6 / L3 呼出方式与相同的存档结构，但各自保留独立的文件夹与注册名。同时启用会互相抢占呼出键，请只启用一个。
 
@@ -202,7 +202,7 @@ This is a local debug and entertainment tool that changes the current run. Do no
 [/list]
 
 [b]兼容性[/b]
-支持 Repentance、Repentance+ 与 REPENTOGON。本轮中英文均通过 Repentance+ J514 实机验收。死亡菜单由 Lua Shader 绘制，不依赖原生暂停组件；底部为退出、重开提示留出空间，并按可用高度调整分页。保留旧运行时支持，但本轮没有重新实机验证全部旧版本。[b]已知缺陷：[/b]Repentance+ 长按 R 重开可能渐暗异常或瞬间黑屏，即使菜单关闭也可能出现；本次保留此 Shader 缺陷。
+支持 Repentance、Repentance+ 与 REPENTOGON。本轮中英文均通过 Repentance+ J514 实机验收。死亡菜单由 Lua Shader 绘制，不依赖原生暂停组件；完整覆盖死亡遗书和底部退出、重开提示；关闭菜单后恢复原生界面。保留旧运行时支持，但本轮没有重新实机验证全部旧版本。[b]已知缺陷：[/b]Repentance+ 长按 R 重开可能渐暗异常或瞬间黑屏，即使菜单关闭也可能出现；本次保留此 Shader 缺陷。
 
 [b]安全及使用限制[/b]
 这是用于本地娱乐、构筑测试和截图录制的调试工具，会改变当前局面。请勿用于每日挑战或在线联机，重要存档建议提前备份。本 Mod 不联网、不启动外部程序。反馈问题时，请提供游戏版本、DLC/运行时、已启用 Mod 列表和 log.txt 相关内容。

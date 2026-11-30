@@ -505,7 +505,10 @@ local function runShaderCallbacks(shaderName)
   local callbacks = TEST.callbackLists[ModCallbacks.MC_GET_SHADER_PARAMS] or {}
   local snapshot = {}
   for index, callback in ipairs(callbacks) do snapshot[index] = callback end
-  for _, callback in ipairs(snapshot) do callback(registeredMod, shaderName) end
+  for _, callback in ipairs(snapshot) do
+    local params = callback(registeredMod, shaderName)
+    if type(params) == "table" then return params end
+  end
 end
 
 local function findUpvalue(rootFunction, targetName, seen)
@@ -2632,6 +2635,9 @@ local function testGameOverOverlayAccess()
   end
   onStarted()
   openMenu()
+  local normalDepth = runShaderCallbacks("IsaacConsoleLateOverlayDepth")
+  assertTrue(normalDepth and normalDepth.MenuDepth == 0,
+    "ordinary menu must leave native render depth unchanged")
   state.search = "giveitem"
   state.inputMode = "search"
   onGameEnd(registeredMod, true)
@@ -2648,8 +2654,10 @@ local function testGameOverOverlayAccess()
     local pageSize = findUpvalue(computeLayout, "ITEMS_PER_PAGE")
     assertEqual((state.page - 1) * pageSize + state.selection, 7,
       "death resize changed the selected item")
-    assertTrue(L.panelY + L.panelH + 4 <= size[2] - 80,
-      "death menu/shadow overlaps the native corner hint band")
+    assertEqual(L.panelH, size[2] - 2 * L.panelY,
+      "death menu still reserves a native corner hint band")
+    assertTrue(L.panelY + L.panelH + 4 <= size[2],
+      "death menu/shadow escapes the screen")
     assertTrue(L.categoryNavY + L.categoryNavH <= L.panelY + L.panelH,
       "death category paging escapes the safe panel")
     assertTrue(L.cardH >= L.line10, "death cards clip their readable text")
@@ -2678,15 +2686,32 @@ local function testGameOverOverlayAccess()
     runShaderCallbacks("OtherShader")
     assertEqual(#TEST.rendered, 0, "unrelated shader drew the death menu")
     IsaacConsoleNativeDeathOverlay = nil
-    runShaderCallbacks("IsaacConsoleLateOverlay")
+    assertEqual(runShaderCallbacks("IsaacConsoleLateOverlayDepth").MenuDepth, 0,
+      "first observed pass must leave depth clear for the menu")
+    assertTrue(#TEST.rendered > 0, "reverse engine order failed to draw the menu in its first pass")
+    local depth = runShaderCallbacks("IsaacConsoleLateOverlay")
+    assertTrue(depth and depth.MenuDepth == 1,
+      "death menu did not block later native hints through shader depth")
     assertTrue(#TEST.rendered > 0, "death menu did not draw without the native component")
     local count = #TEST.rendered
     runShaderCallbacks("IsaacConsoleLateOverlay")
+    local repeatedDepth = runShaderCallbacks("IsaacConsoleLateOverlayDepth")
+    assertTrue(repeatedDepth and repeatedDepth.MenuDepth == 1,
+      "same-frame draw deduplication dropped the depth parameter")
     assertEqual(#TEST.rendered, count, "same-frame shader duplicated the death menu")
+    TEST.frame = TEST.frame + 1
+    TEST.rendered = {}
+    assertEqual(runShaderCallbacks("IsaacConsoleLateOverlay").MenuDepth, 0,
+      "forward engine order blocked its own menu")
+    assertTrue(#TEST.rendered > 0, "forward engine order failed to draw the menu")
+    assertEqual(runShaderCallbacks("IsaacConsoleLateOverlayDepth").MenuDepth, 1,
+      "forward engine order failed to block later native hints")
   end
 
   pressKey(Keyboard.KEY_F6)
   assertEqual(state.open, false, "F6 did not close the Game Over overlay")
+  assertEqual(runShaderCallbacks("IsaacConsoleLateOverlayDepth").MenuDepth, 0,
+    "closing menu retained native hint depth suppression")
   assertEqual(overlayLease, false, "closing console did not restore native death paper")
   assertEqual(onInput(registeredMod, 0, InputHook.GET_ACTION_VALUE), 0.0,
     "Game Over close did not retain the existing release-frame input lease")
@@ -2700,6 +2725,8 @@ local function testGameOverOverlayAccess()
   assertTrue(queueCommand("rewind", 1), "Render lifecycle command was blocked after Game Over")
   assertEqual(state.open, false, "Game Over lifecycle command did not close the overlay")
   assertEqual(overlayLease, false, "rewind retained death paper suppression")
+  assertEqual(runShaderCallbacks("IsaacConsoleLateOverlayDepth").MenuDepth, 0,
+    "rewind retained shader depth suppression")
   assertTrue(state.lifecycleRequest ~= nil and state.queue == nil,
     "Game Over lifecycle command did not use the Render dispatcher")
   runCallbacks(ModCallbacks.MC_POST_RENDER)
@@ -2709,6 +2736,8 @@ local function testGameOverOverlayAccess()
   TEST.paused = false
   onStarted()
   assertEqual(state.runEndState, "active", "new run retained the Game Over state")
+  assertEqual(runShaderCallbacks("IsaacConsoleLateOverlayDepth").MenuDepth, 0,
+    "new run retained shader depth suppression")
   local restoredLayout = computeLayout(553, 300)
   assertEqual(restoredLayout.panelH, 284, "new run retained death-only safe area")
   onUpdate()

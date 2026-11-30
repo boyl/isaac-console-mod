@@ -1,3 +1,10 @@
+## 2.5.4-en.31
+
+- Fixed native Exit / Restart hints covering the menu after death. The Lua shader now covers the complete death screen without requiring the native pause companion.
+- Closing restores the native screen; a new run leaves no overlay residue. The death menu uses the full available height again.
+- Both languages passed live open/close and new-run checks on Repentance+ J514 without the native component; older runtimes were not newly live-tested.
+- Native pause remains 0.2.5. The R restart fade / black-screen issue remains and is being investigated separately.
+
 ## 2.5.4-en.30
 
 - Fixed holding L3 failing to open the menu after the Repentance+ J514 / 1.9.7.20 update, together with other controller actions affected by the device-index change.

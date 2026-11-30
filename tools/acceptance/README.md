@@ -87,6 +87,8 @@ nodeRepl.write(JSON.stringify(result));
 
 结束时退出游戏，移除诊断安装副本，恢复原生 ASI、语言启用标记、备份存档和配置，并验证恢复哈希。探针与截图不进入 Workshop 包。
 
+用户明确授权直接使用当前存档时，可传 `currentSave: true`，配合 `tools/diagnostics/death-layer-probe` 的 Lua/metadata（**不安装该探针的实验 Shader**）。F9 改为当前存档普通 restart，不切固定种子，不恢复测试进度；其余死亡、开关、跨局及日志检查沿用同一执行器。此模式必须逐图确认底部 Exit / Restart 也被覆盖，不能仅以面板避开提示判 PASS。
+
 ## J514 输入专项验收
 
 `j514-mouse-keyboard.mjs` 导出异步生成器 `runJ514MouseKeyboardAcceptance({sky, config})`。本次校准为中文 2.5.34、Rep+ 1.9.7.20、2214×1232 窗口、经典布局，起点为安全房间中已打开并暂停的精选第一页，搜索为空。脚本核对安装源码、版本、实测布局及每次点击前的截图尺寸，尺寸不符立即停止。
