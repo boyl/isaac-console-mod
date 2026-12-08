@@ -1,4 +1,4 @@
-# Nexus Mods 上传说明 · 2.5.36（中文） / 2.5.4.31（英文）
+# Nexus Mods 上传说明 · 2.5.37（中文） / 2.5.4.32（英文）
 
 本文件记录把 `Isaac Chinese Console`（中文）与 `Console UI`（英文）发布到 Nexus Mods 所需的**页面字段、可复制文案、内容与授权检查、发布顺序和上传后核验**。发布包只能由本仓库脚本从已推送的提交生成；本文件不构成上传授权。
 
@@ -23,8 +23,8 @@
 
 | 文件 | 内容 |
 | --- | --- |
-| `IsaacChineseConsole-2.5.36-Nexus.zip` | 中文包，顶层 `isaac_chinese_console_workshop/`，文件数见 BUILD-INFO |
-| `ConsoleUI-2.5.4.31-Nexus.zip` | 英文包，顶层 `console_ui_workshop/`，文件数见 BUILD-INFO |
+| `IsaacChineseConsole-2.5.37-Nexus.zip` | 中文包，顶层 `isaac_chinese_console_workshop/`，文件数见 BUILD-INFO |
+| `ConsoleUI-2.5.4.32-Nexus.zip` | 英文包，顶层 `console_ui_workshop/`，文件数见 BUILD-INFO |
 | `<Slug>-<版本>-BUILD-INFO.json` | 来源提交、来源仓库、语言变体、Mod 注册名、目录、版本、Workshop ID、包 SHA-256、逐文件 SHA-256 |
 | `<Slug>-<版本>.sha256` | 包文件的校验行 |
 
@@ -36,7 +36,7 @@
 | --- | --- |
 | 游戏分区 | The Binding of Isaac（`thebindingofisaacrebirth`） |
 | Mod name / 页面标题 | `Isaac Console  UI`（保留现有页面名称） |
-| Version | `2.5.36`（英文包为 `2.5.4.31`，在 File 条目里写） |
+| Version | `2.5.37`（英文包为 `2.5.4.32`，在 File 条目里写） |
 | Summary（英文为主） | 见第 3 节 |
 | Category | 优先 `User Interface`；该游戏分区若没有界面类目则选 `Miscellaneous`（按站点实际类目名选择，不要自造） |
 | Tags | 语言：`English`、`Chinese`（简体）；玩法：`User Interface` / `Gameplay` / `Utility` / `Singleplayer`；若站点提供 `AI-Generated Content` 标签则必须勾选（本 Mod 代码与中英文文案由 AI 辅助生成，见第 5 节） |
@@ -50,8 +50,8 @@ Files 区块两个 **Main Files**：
 
 | File name | File version | File category | File description |
 | --- | --- | --- | --- |
-| `Isaac Chinese Console 2.5.36 (Chinese)` | `2.5.36` | Main Files | 中文界面。解压后把顶层文件夹 `isaac_chinese_console_workshop` 放进 Mods 目录；与英文包同时只启用一个。 |
-| `Console UI 2.5.4.31 (English)` | `2.5.4.31` | Main Files | English interface. Extract the top-level `console_ui_workshop` folder into your Mods folder. Enable only one language build at a time. |
+| `Isaac Chinese Console 2.5.37 (Chinese)` | `2.5.37` | Main Files | 中文界面。解压后把顶层文件夹 `isaac_chinese_console_workshop` 放进 Mods 目录；与英文包同时只启用一个。 |
+| `Console UI 2.5.4.32 (English)` | `2.5.4.32` | Main Files | English interface. Extract the top-level `console_ui_workshop` folder into your Mods folder. Enable only one language build at a time. |
 
 ## 3. 可复制的摘要
 
@@ -78,8 +78,8 @@ Nexus 说明编辑器右上角的 `[ ]` 按钮可切到 BBCode 源码，粘完�
 
 [b]Two language builds are included - install only one of them[/b]
 [list]
-[*][b]IsaacChineseConsole-2.5.36-Nexus.zip[/b] - Chinese interface (mod folder: isaac_chinese_console_workshop)
-[*][b]ConsoleUI-2.5.4.31-Nexus.zip[/b] - English interface (mod folder: console_ui_workshop)
+[*][b]IsaacChineseConsole-2.5.37-Nexus.zip[/b] - Chinese interface (mod folder: isaac_chinese_console_workshop)
+[*][b]ConsoleUI-2.5.4.32-Nexus.zip[/b] - English interface (mod folder: console_ui_workshop)
 [/list]
 Both builds use the same F6 / L3 open shortcut and the same save data layout, but each keeps its own folder and register name. Enabling both at once makes them compete for the same shortcut, so pick one.
 
@@ -95,7 +95,8 @@ Start a run and press [b]F6[/b], or hold the left stick button ([b]L3[/b]) for a
 [*]Floor whitelists: 45 entries in normal mode, 7 in Greed/Greedier; lifecycle commands run through a separate safe channel
 [*]Batch execution of 1-99 for collectibles and safe supplies; entries that cannot be batched are limited to one
 [*]Keyboard, mouse and gamepad support with focus navigation, favorites, removal, count adjustment, list paging and multi-page descriptions
-[*]Built-in Settings category with the full configuration set, plus optional Mod Config Menu mirroring
+[*]Quick Rewind supports a custom controller button or two-button chord. Press to execute once, then release all bound buttons before using again. Off until configured; clearing the binding disables it. Configure in built-in Settings, without MCM.
+[*]Built-in Settings category with the full configuration set, plus optional Mod Config Menu mirroring of basic settings
 [*]Optional high-resolution font (off by default) that keeps the original font size, two-column layout and up to 8 entries per page
 [*]The menu hides the game HUD while it is open, yields to the native pause menu, and can still be opened after Game Over
 [*]No key simulation, no native console window, no leftover backtick input
@@ -125,7 +126,7 @@ No installer, no PowerShell and no external tool is required.
 [b]Optional integrations (none are required)[/b]
 [list]
 [*][b]External Item Descriptions (EID)[/b] - adds names and effect text for extra objects; this Mod never copies or edits EID files
-[*][b]Mod Config Menu (MCM)[/b] - optional mirror of the built-in Settings, writing the same values
+[*][b]Mod Config Menu (MCM)[/b] - optional mirror of basic settings; Quick Rewind is configured only in built-in Settings
 [*][b]Native pause component[/b] - download [url=https://github.com/boyl/isaac-console-mod/releases/tag/native-pause-v0.2.5]native-pause-0.2.5.zip[/url] separately for automatic pause, including Repentance+ J514. Close the game, extract the package and follow its README.md. It is not required for the death menu. Workshop and Nexus Mod downloads do not install it.
 [/list]
 
@@ -150,8 +151,8 @@ This is a local debug and entertainment tool that changes the current run. Do no
 
 [b]本页包含中英两个语言包，只安装其中一个[/b]
 [list]
-[*][b]IsaacChineseConsole-2.5.36-Nexus.zip[/b] - 中文界面（Mod 文件夹：isaac_chinese_console_workshop）
-[*][b]ConsoleUI-2.5.4.31-Nexus.zip[/b] - 英文界面（Mod 文件夹：console_ui_workshop）
+[*][b]IsaacChineseConsole-2.5.37-Nexus.zip[/b] - 中文界面（Mod 文件夹：isaac_chinese_console_workshop）
+[*][b]ConsoleUI-2.5.4.32-Nexus.zip[/b] - 英文界面（Mod 文件夹：console_ui_workshop）
 [/list]
 两个包使用相同的 F6 / L3 呼出方式与相同的存档结构，但各自保留独立的文件夹与注册名。同时启用会互相抢占呼出键，请只启用一个。
 
@@ -167,7 +168,8 @@ This is a local debug and entertainment tool that changes the current run. Do no
 [*]正常模式提供 45 项楼层白名单，贪婪/更贪婪模式提供 7 项；生命周期命令使用独立安全通道
 [*]收藏品与安全补给可批量执行 1-99 次；不适合批量的条目自动限制为单次
 [*]支持键盘、鼠标和手柄，包含焦点导航、收藏、移除、次数调整、列表翻页和多页说明
-[*]内置“设置”提供完整配置，并可选与 Mod Config Menu 同步读写同一份设置
+[*]快捷回溯支持自定义手柄单键或双键组合；按下执行一次，全部松开后可再次触发。未设置时关闭，清除绑定后停用；仅在内置设置配置，无需 MCM。
+[*]内置“设置”提供完整配置，并可选与 Mod Config Menu 同步基础设置
 [*]可选高清字体，默认关闭；保留原字号、两列布局与每页最多 8 项
 [*]菜单打开时隐藏游戏 HUD，原生暂停菜单出现时暂时隐藏，Game Over 后仍可呼出
 [*]不模拟按键，不弹出原生控制台，不会残留反引号
@@ -197,7 +199,7 @@ This is a local debug and entertainment tool that changes the current run. Do no
 [b]可选集成（均非前置）[/b]
 [list]
 [*][b]External Item Descriptions（EID）[/b]：可补全部分额外对象的中文名称与效果；本 Mod 不复制或修改 EID 文件
-[*][b]Mod Config Menu（MCM）[/b]：可选镜像，与内置“设置”读写相同配置
+[*][b]Mod Config Menu（MCM）[/b]：可选镜像，同步部分基础设置；快捷回溯仅在内置设置配置
 [*][b]原生暂停组件[/b]：另行下载 [url=https://github.com/boyl/isaac-console-mod/releases/tag/native-pause-v0.2.5]native-pause-0.2.5.zip[/url]，可在菜单打开时暂停游戏，包含 J514 兼容修复。完全退出游戏，解压并按包内 README.md 安装。死亡菜单不依赖此组件；订阅创意工坊或下载 Nexus Mod 包都不会自动安装
 [/list]
 

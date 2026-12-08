@@ -3325,7 +3325,7 @@ local function testPartialMcmSettings()
   openMenu()
   setCategory(categoryById.input_settings.index)
   local settings = visibleEntries()
-  assertEqual(#settings, 11, "partial MCM removed built-in settings")
+  assertEqual(#settings, 13, "partial MCM removed built-in settings")
   assertEqual(settings[3].id, "controller_favorite_bind", "built-in favorite calibration depends on MCM")
   assertEqual(settings[5].id, "controller_open_calibrate", "built-in open calibration depends on MCM")
 end
@@ -4013,7 +4013,7 @@ local function testBuiltInSettings()
   openMenu()
   setCategory(categoryById.input_settings.index)
   local settings = visibleEntries()
-  assertEqual(#settings, 11, "built-in Settings must expose eleven actions across pages")
+  assertEqual(#settings, 13, "built-in Settings must expose thirteen actions across pages")
   local expectedNames = IS_ZH and {
     "键盘呼出",
     "键盘默认：F6",
@@ -4172,7 +4172,7 @@ local function testControllerOpenCompatibility()
   assertTrue(inputCategory ~= nil, "Input Settings category is unavailable without MCM")
   setCategory(inputCategory.index)
   local settings = visibleEntries()
-  assertEqual(#settings, 11, "built-in Settings must expose all eleven actions")
+  assertEqual(#settings, 13, "built-in Settings must expose all thirteen actions")
   local expectedSettingIds = {
     "keyboard_open_bind", "keyboard_open_reset", "controller_favorite_bind",
     "controller_favorite_reset", "controller_open_calibrate", "controller_open_reset",
@@ -4664,6 +4664,15 @@ scenarios.j514_device_isolation = function()
   releaseButton(10, 1)
   pressButton(10, 1)
   assertEqual(state.open, false, "released and pressed L3 did not close")
+end
+
+scenarios.controller_rewind_shortcut = function()
+  dofile(TEST_ROOT .. "/rewind_shortcut_scenarios.lua")({
+    test=TEST, state=state, ui=InputSettingsUI, equal=assertEqual, truth=assertTrue,
+    frame=renderFrame, update=onUpdate, started=onStarted, open=openMenu, key=pressKey,
+    setCategory=setCategory, settingsCategory=categoryById.input_settings.index,
+    entries=visibleEntries, queueEntry=queueEntry, gameEnd=onGameEnd, zh=IS_ZH,
+  })
 end
 
 local scenario = scenarios[TEST_CONFIG.scenario]

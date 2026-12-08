@@ -11,8 +11,8 @@ from PIL import Image
 from validate_hd_payload import validate_hd_payload
 
 
-DISPLAY_VERSION = "2.5.36"
-METADATA_VERSION = "2.5.36"
+DISPLAY_VERSION = "2.5.37"
+METADATA_VERSION = "2.5.37"
 WORKSHOP_ID = "3776882944"
 EXPECTED_PREVIEW_SHA256 = "E187031C27C032EB11DBD2943BC75A4067E2FEA250A155B8DB3B08F06CFDB7C9"
 
@@ -42,6 +42,7 @@ REQUIRED_FILES = {
     "scripts/data.lua",
     "scripts/item_icons.lua",
     "scripts/keyboard_input.lua",
+    "scripts/controller_shortcut.lua",
     "scripts/collectible_pedestals.lua",
     "resources/gfx/ui/isaac_console_item.anm2",
     "resources/gfx/ui/isaac_console_cards.anm2",

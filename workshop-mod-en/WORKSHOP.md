@@ -1,4 +1,4 @@
-> 2.5.4-en.31: The death menu fully covers the paper and Exit / Restart hints without the native companion. Closing restores the native screen. The Repentance+ R restart fade / black-screen issue remains.
+> 2.5.4-en.32: Quick Rewind supports one controller button or a two-button chord. Press to rewind once, then release all bound buttons before using it again. Off until configured; clearing the binding disables it. Configure it in built-in Settings, without MCM.
 
 # Console UI — Workshop copy
 
@@ -24,6 +24,10 @@ Subscribe, enable the Mod, start a run, and press **F6** or hold the left stick 
 - measured layout adapts to the screen and bundled font metrics, including low resolutions;
 - the game HUD hides while the menu is open; the overlay yields to native pause, restores after resuming, and remains available through F6 or L3 after Game Over;
 - no key injection, native console popup, or stray backtick.
+
+## Quick Rewind
+
+Quick Rewind supports one controller button or a two-button chord. Press to rewind once, then release all bound buttons before using it again. Off until configured; clearing the binding disables it. Configure it in built-in Settings, without MCM.
 
 ## Controls
 

@@ -1,4 +1,4 @@
-> 2.5.4-en.31: The death menu fully covers the paper and Exit / Restart hints without the native companion. Closing restores the native screen. The Repentance+ R restart fade / black-screen issue remains.
+> 2.5.4-en.32: Quick Rewind supports one controller button or a two-button chord. Press to rewind once, then release all bound buttons before using it again. Off until configured; clearing the binding disables it. Configure it in built-in Settings, without MCM.
 
 # Console UI
 
@@ -46,6 +46,10 @@ The menu includes 721 collectibles, 188 trinkets, 97 cards/runes, 50 pill effect
 Built-in catalog and ordinary manual commands are classified by runtime safety. Lifecycle-changing commands use a one-shot final Render dispatcher, commands whose output requires the native console remain reference-only, and dangerous commands are blocked with an explicit reason. Custom Commands is the explicitly advanced raw-passthrough exception. `rewind` is single-use and waits for a stable lifecycle receipt before the interface can submit another command.
 
 External Item Descriptions is optional. When EID is enabled, Console UI reads its public `en_us` tables to enrich descriptions. If EID is missing or incompatible, official game data remains available and all commands continue to work.
+
+## Quick Rewind
+
+In the built-in Settings, bind one controller button or a two-button chord on the same controller to Quick Rewind. It is off until configured; Clear Rewind Binding disables it. MCM is not required. Release all buttons before recording, hold the desired button or chord, then release all to review and save or cancel. Pressing the button, or completing the chord, executes `rewind` once. Release every bound button before triggering it again. The shortcut is inactive while the menu or native pause is open. Avoid buttons used by the game or other mods. This shortcut does not create rewind snapshots or change the native command's limitations.
 
 ## Removal semantics
 

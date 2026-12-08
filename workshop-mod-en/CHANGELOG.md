@@ -1,3 +1,8 @@
+## 2.5.4-en.32
+
+- Added built-in Quick Rewind settings for one controller button or a two-button chord. A press executes once; release all bound buttons to use it again. Unbound by default; clearing the binding disables it. No new MCM settings.
+- Recording supports review after release, cancellation, invalid-chord retry, and save failure rollback. Handles conflicts with this mod's Open binding and held buttons across rewinds.
+
 ## 2.5.4-en.31
 
 - Fixed native Exit / Restart hints covering the menu after death. The Lua shader now covers the complete death screen without requiring the native pause companion.

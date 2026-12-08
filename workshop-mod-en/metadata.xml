@@ -10,6 +10,7 @@ Subscribe, enable the Mod, start a run, and press [b]F6[/b] or hold the left sti
 
 [h1]Core Features[/h1]
 [list]
+[*]Quick Rewind supports one controller button or a two-button chord. Press to rewind once, then release all bound buttons before using it again. Off until configured; clearing the binding disables it. Configure it in built-in Settings, without MCM.
 [*]Ground Spawn (incl. Pedestals) is off by default. Collectibles spawn on pedestals; trinkets, cards and runes spawn nearby. Pills and manual commands are unaffected.
 [*]Optional HD fonts, off by default; preserves original text size, two columns and eight entries per page. The preference is saved.
 [*]19 categories covering 721 collectibles, 188 trinkets, 97 cards/runes, 50 pill effects, 106 official command/reference entries, Custom Commands, and Settings
@@ -19,7 +20,7 @@ Subscribe, enable the Mod, start a run, and press [b]F6[/b] or hold the left sti
 [*]Mode-aware stage lists provide 45 Normal/Hard and 7 Greed/Greedier destinations; lifecycle commands use a separate safe path
 [*]Collectibles and safe supplies can repeat 1–99 times; entries unsuitable for repetition remain single-run
 [*]Keyboard, mouse, and controller support includes focus navigation, favorites, removal, repeat counts, list paging, and multi-page descriptions
-[*]Built-in Settings exposes all six options; if L3 is not reported correctly, calibrate a compatibility open button which replaces default L3; resetting restores L3 and keyboard opening is unchanged
+[*]Built-in Settings provides key bindings and feature options; if L3 is not reported correctly, calibrate a compatibility open button which replaces default L3; resetting restores L3 and keyboard opening is unchanged
 [*]Measured layout adapts to the screen and bundled font metrics, including low resolutions
 [*]The game HUD hides while the menu is open; the overlay yields to native pause, restores after resuming, and remains available through F6 or L3 after Game Over
 [*]No key injection, native console popup, or stray backtick
@@ -40,7 +41,7 @@ Subscribe, enable the Mod, start a run, and press [b]F6[/b] or hold the left sti
 
 [list]
 [*][b]External Item Descriptions (EID)[/b]: can supplement names and descriptions for additional objects; Console UI does not copy or modify EID files
-[*][b]Mod Config Menu (MCM)[/b]: optional mirror of the same values; built-in Settings remains complete when MCM is absent
+[*][b]Mod Config Menu (MCM)[/b]: optional mirror of basic settings; Quick Rewind is configured only in built-in Settings, which remains complete without MCM
 [/list]
 
 [h1]Compatibility and Language Versions[/h1]
@@ -63,7 +64,7 @@ REPENTOGON with MC_PRE_UPDATE pauses through its official callback and does not 
 This is a local entertainment, build-testing, and screenshot tool that changes the current run. Do not use it in Daily Challenges or online multiplayer. Back up important saves before testing.
 
 This Mod does not access the network or launch external programs. When reporting a problem, include the game version, DLC/runtime, enabled Mod list, and relevant log.txt lines.</description>
-    <version>2.5.4.31</version>
+    <version>2.5.4.32</version>
     <visibility>Public</visibility>
     <tag id="Lua"/>
     <tag id="Tweaks"/>

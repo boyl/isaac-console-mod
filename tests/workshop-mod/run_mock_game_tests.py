@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MOD_ROOT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "workshop-mod-en"
 HARNESS = Path(__file__).with_name("mock_game_harness.lua")
 EXPECTED_NAME = sys.argv[2] if len(sys.argv) > 2 else "Console UI"
-EXPECTED_VERSION = sys.argv[3] if len(sys.argv) > 3 else "2.5.4-en.31"
+EXPECTED_VERSION = sys.argv[3] if len(sys.argv) > 3 else "2.5.4-en.32"
 LUA_DLL_CANDIDATES = [
     Path(r"C:\Program Files\obs-studio\bin\64bit\lua51.dll"),
     Path(r"C:\Program Files\bililive\livehime\7.54.0.10521\lua51.dll"),
@@ -68,6 +68,7 @@ def run_scenario(dll: ctypes.CDLL, config: dict[str, object]) -> None:
     fields = ", ".join(f"{key} = {lua_value(value)}" for key, value in config.items())
     source = (
         f"MOD_ROOT = {lua_string(MOD_ROOT.as_posix())}\n"
+        f"TEST_ROOT = {lua_string(HARNESS.parent.as_posix())}\n"
         f"TEST_CONFIG = {{ {fields} }}\n"
         f"dofile({lua_string(HARNESS.as_posix())})\n"
     ).encode("utf-8")
@@ -88,6 +89,16 @@ def run_scenario(dll: ctypes.CDLL, config: dict[str, object]) -> None:
 
 def scenarios() -> list[dict[str, object]]:
     result: list[dict[str, object]] = []
+    for runtime, rep_plus, repentogon in (
+        ("Repentance", False, False), ("Repentance+", True, False),
+        ("REPENTOGON", True, True),
+    ):
+        for controller_index in (0, 3):
+            result.append(dict(scenario="controller_rewind_shortcut",
+                               label=f"{runtime} rewind single/chord index={controller_index}",
+                               repPlus=rep_plus, repentogon=repentogon,
+                               controllerIndex=controller_index,
+                               mcm=repentogon))
     result.append({"scenario": "j510_unsigned_keyboard_device", "label": "J510 unsigned keyboard device is not a gamepad", "repPlus": True})
     for scenario in ("controller_paging_signals", "controller_details_collision"):
         for runtime, rep_plus, repentogon in (
@@ -694,6 +705,9 @@ def main() -> int:
         print("mock test inputs are missing", file=sys.stderr)
         return 2
     repository_root = HARNESS.parents[2]
+    assert (repository_root / "workshop-mod/scripts/controller_shortcut.lua").read_bytes() == (
+        repository_root / "workshop-mod-en/scripts/controller_shortcut.lua"
+    ).read_bytes(), "Chinese and English shortcut state machines differ"
     zh_specs = repository_root / "workshop-mod/scripts/command_specs.lua"
     en_specs = repository_root / "workshop-mod-en/scripts/command_specs.lua"
     if zh_specs.is_file() and en_specs.is_file():

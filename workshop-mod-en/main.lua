@@ -7,8 +7,9 @@ local OfficialObjects = include("scripts.official_objects")
 
 ConsoleUI.pedestals = include("scripts.collectible_pedestals")
 ConsoleUI.keyboard = include("scripts.keyboard_input")
+ConsoleUI.rewindShortcut = include("scripts.controller_shortcut").new()
 
-local VERSION = "2.5.4-en.31"
+local VERSION = "2.5.4-en.32"
 local GRID_COLUMNS = 2
 local ITEMS_PER_PAGE = 8
 local CATEGORIES_PER_PAGE = 6
@@ -328,6 +329,7 @@ local state = {
   openKey = DEFAULT_OPEN_KEY,
   controllerFavoriteButton = nil,
   controllerOpenFallbackButton = nil,
+  controllerRewindBinding = nil,
   eidSuppressed = false,
   eidWasHidden = nil,
   nativePauseSuspended = false,
@@ -616,6 +618,7 @@ InputSettingsUI.specs = {
   keyboard_open = { field = "openKey", default = DEFAULT_OPEN_KEY, device = "keyboard" },
   controller_favorite = { field = "controllerFavoriteButton", default = nil, device = "controller" },
   controller_open = { field = "controllerOpenFallbackButton", default = nil, device = "controller" },
+  controller_rewind = { field = "controllerRewindBinding", default = nil, device = "controller" },
   startup_hint = { field = "startupHintEnabled", default = true, device = "boolean" },
   close_after_command = { field = "closeAfterRegularCommand", default = true, device = "boolean" },
   hd_font = { field = "hdFontEnabled", default = false, device = "boolean" },
@@ -644,6 +647,14 @@ InputSettingsUI.entries = {
     kind = "setting_toggle", settingId = "hd_font" },
   { id = "pedestal_toggle", name = "Ground Spawn (incl. Pedestals)", en = "Ground Spawn (incl. Pedestals)", icon = "P",
     kind = "setting_toggle", settingId = "pedestal" },
+}
+InputSettingsUI.entries[#InputSettingsUI.entries + 1] = {
+  id = "controller_rewind_bind", name = "Quick Rewind", en = "Quick Rewind", icon = "R",
+  kind = "setting_capture", settingId = "controller_rewind",
+}
+InputSettingsUI.entries[#InputSettingsUI.entries + 1] = {
+  id = "controller_rewind_clear", name = "Clear Rewind Binding", en = "Clear Rewind Binding", icon = "R",
+  kind = "setting_reset", settingId = "controller_rewind",
 }
 for _, entry in ipairs(InputSettingsUI.entries) do
   entry.cat = "input_settings"
@@ -1052,6 +1063,7 @@ function CustomCommandUI.buildSavePayload()
       .. "fullscreenCursorEnabled=" .. (state.fullscreenCursorEnabled == false and "0" or "1") .. "\n"
       .. "controllerFavoriteButton=" .. tostring(state.controllerFavoriteButton or "auto") .. "\n"
       .. "controllerOpenFallbackButton=" .. tostring(state.controllerOpenFallbackButton or "auto") .. "\n"
+      .. "controllerRewindBinding=" .. (state.controllerRewindBinding or "off") .. "\n"
       .. (state.favoriteOrderNeedsCatalogMigration and "" or "favoriteOrder=recent\n")
       .. "favorites=" .. table.concat(favoriteKeys, ",") .. "\n"
       .. "history=" .. table.concat(history, "|") .. "\n"
@@ -1089,6 +1101,7 @@ local function loadState()
   state.pedestalEnabled = false
   state.controllerFavoriteButton = nil
   state.controllerOpenFallbackButton = nil
+  state.controllerRewindBinding = nil
   state.customCommands:load("", nil)
   CustomCommandUI.rebuildEntries()
 
@@ -1157,6 +1170,15 @@ local function loadState()
     local normalized = normalizeControllerButton(savedOpenFallbackButton)
     if normalized ~= nil and not InputSettingsUI.isReservedButton(normalized) then
       state.controllerOpenFallbackButton = normalized
+    else
+      migrated = true
+    end
+  end
+  local savedRewind = ("\n" .. parseRaw):match("\ncontrollerRewindBinding=([^\n]*)")
+  if savedRewind ~= nil and savedRewind ~= "off" then
+    local normalized, valid = ConsoleUI.rewindShortcut.normalize(savedRewind)
+    if valid and not InputSettingsUI.rewindConflicts(normalized, state.controllerOpenFallbackButton) then
+      state.controllerRewindBinding = normalized
     else
       migrated = true
     end
@@ -1239,6 +1261,7 @@ function FavoriteModel.finalizeOrder(forceAvailableCatalog)
 end
 
 local function clearRunTransientState()
+  ConsoleUI.rewindShortcut:reset()
   if state.open then setMenuOpen(false) end
   lifecycleDispatcher.disarm()
   state.queue = nil
@@ -1585,7 +1608,18 @@ local function validateKnownParameters(spec, command, verb)
   return true
 end
 
+function InputSettingsUI.rewindConflicts(binding, openButton)
+  if binding == nil or binding:find(",", 1, true) then return false end
+  local button = tonumber(binding)
+  if openButton ~= nil then return button == openButton end
+  return button == CONTROLLER_OPEN_BUTTONS.named or button == CONTROLLER_OPEN_BUTTONS.legacy
+end
+
 function InputSettingsUI.formatValue(settingId, value)
+  if settingId == "controller_rewind" then
+    if value == nil then return "Not set (Off)" end
+    return "Button " .. value:gsub(",", " and button ")
+  end
   if settingId == "keyboard_open" then return openKeyName(value or DEFAULT_OPEN_KEY) end
   if settingId == "controller_favorite" or settingId == "controller_open" then
     return value ~= nil and ("Custom button " .. value) or "Automatic"
@@ -1594,6 +1628,7 @@ function InputSettingsUI.formatValue(settingId, value)
 end
 
 function InputSettingsUI.captureLabel(settingId)
+  if settingId == "controller_rewind" then return "Quick Rewind" end
   if settingId == "keyboard_open" then return "Keyboard open key" end
   if settingId == "controller_favorite" then return "Controller favorite button" end
   return "Controller open button"
@@ -1603,7 +1638,14 @@ function InputSettingsUI.applySetting(settingId, value)
   local spec = InputSettingsUI.specs[settingId]
   if not spec then return false, false, "Unknown setting" end
   local nextValue = value
-  if spec.device == "keyboard" then
+  if settingId == "controller_rewind" then
+    local valid
+    nextValue, valid = ConsoleUI.rewindShortcut.normalize(value)
+    if not valid then return false, false, "Choose one or two different controller buttons" end
+    if InputSettingsUI.rewindConflicts(nextValue, state.controllerOpenFallbackButton) then
+      return false, false, "Single button conflicts with Open; choose another button or a chord"
+    end
+  elseif spec.device == "keyboard" then
     nextValue = tonumber(value)
     if not isValidOpenKey(nextValue) then return false, false, "That key conflicts with menu controls" end
   elseif spec.device == "controller" then
@@ -1619,6 +1661,9 @@ function InputSettingsUI.applySetting(settingId, value)
   elseif type(value) ~= "boolean" then
     return false, false, "Invalid setting value"
   end
+  if settingId == "controller_open" and InputSettingsUI.rewindConflicts(state.controllerRewindBinding, nextValue) then
+    return false, false, "This button conflicts with Quick Rewind; change or clear its binding first"
+  end
   local previous = state[spec.field]
   if previous == nextValue then return true, false end
   state[spec.field] = nextValue
@@ -1628,6 +1673,7 @@ function InputSettingsUI.applySetting(settingId, value)
     debugLog("setting save failed; rollback " .. settingId .. ": " .. tostring(err))
     return false, false, tostring(err)
   end
+  if settingId == "controller_rewind" then ConsoleUI.rewindShortcut:reset() end
   if settingId == "controller_open" then
     state.controllerOpenHold = 0
     state.controllerOpenLatched = false
@@ -1639,6 +1685,10 @@ function InputSettingsUI.applySetting(settingId, value)
 end
 
 function InputSettingsUI.refreshEntries()
+  local rewind = InputSettingsUI.formatValue("controller_rewind", state.controllerRewindBinding)
+  InputSettingsUI.entries[12].name = "Quick Rewind: " .. (state.controllerRewindBinding and "Bound" or "Off")
+  InputSettingsUI.entries[12].desc = "Current: " .. rewind .. ". Bind one controller button or a two-button chord. Press to rewind once; release all bound buttons before using again. Avoid buttons used by the game or other mods."
+  InputSettingsUI.entries[13].desc = "Clearing the Quick Rewind binding disables the shortcut."
   InputSettingsUI.entries[11].name = "Ground Spawn (incl. Pedestals): " .. InputSettingsUI.formatValue("pedestal", state.pedestalEnabled)
   InputSettingsUI.entries[11].desc = "When on, collectibles spawn on pedestals; trinkets, cards and runes spawn nearby for pickup. Pills are unaffected."
   InputSettingsUI.entries[10].name = "HD Font: " .. (state.hdFontEnabled and "On" or "Off")
@@ -2746,6 +2796,23 @@ function InputSettingsUI.openSources()
   return sources
 end
 
+function InputSettingsUI.updateRewindShortcut(enabled)
+  state.rewindOpenBlocked = false
+  if state.controllerRewindBinding == nil then return false end
+  local index, suppressOpen = ConsoleUI.rewindShortcut:poll(state.controllerRewindBinding,
+    controllerCandidates(), controllerButtonPressed, enabled)
+  if index ~= nil then
+    markControllerInput(index)
+    queueCommand("rewind", 1)
+  end
+  if suppressOpen then
+    state.controllerOpenHold = 0
+    state.controllerOpenIndex, state.controllerOpenSource, state.controllerOpenValue = nil, nil, nil
+  end
+  state.rewindOpenBlocked = suppressOpen
+  return index ~= nil
+end
+
 local function controllerOpenPressed()
   if state.controllerOpenIndex ~= nil and state.controllerOpenValue ~= nil then
     return controllerButtonPressed(state.controllerOpenValue, state.controllerOpenIndex),
@@ -2803,6 +2870,47 @@ function InputSettingsUI.pressedKeyboardKeys()
   return pressed
 end
 
+function InputSettingsUI.updateRewindCapture(calibration)
+  if InputSettingsUI.keyTriggered(Keyboard.KEY_ESCAPE) then
+    InputSettingsUI.armInputLease("keyboard", Keyboard.KEY_ESCAPE, 0)
+    InputSettingsUI.cancelCalibration()
+    return true
+  end
+  local candidates = controllerCandidates()
+  if #candidates == 0 then
+    InputSettingsUI.cancelCalibration("No assigned controller detected",
+      "Connect a controller and enter a run, then retry")
+    return true
+  end
+  local pressed = InputSettingsUI.pressedRawButtons(candidates)
+  if calibration.stage == "release" then
+    calibration.releaseFrames = #pressed == 0 and calibration.releaseFrames + 1 or 0
+    if calibration.releaseFrames < LIMITS.controllerCalibrationReleaseFrames then return true end
+    calibration.stage = "detect"
+  end
+  local result = ConsoleUI.rewindShortcut.record(calibration, pressed)
+  if result == "recorded" then
+    if InputSettingsUI.rewindConflicts(calibration.candidateButton, state.controllerOpenFallbackButton) then
+      calibration.candidateButton, calibration.candidateIndex = nil, nil
+      calibration.conflict = true
+      calibration.status = "Single button conflicts with Open; choose another button or a chord"
+      return true
+    end
+    calibration.stage = "confirm"
+    calibration.status = InputSettingsUI.formatValue("controller_rewind", calibration.candidateButton)
+      .. "; Enter/A: save, Esc/B: cancel"
+    state.controllerIndex = calibration.candidateIndex
+  elseif result == "invalid" then
+    calibration.status = "Use one or two buttons on the same controller; release all to retry"
+  elseif result == "recording" then
+    calibration.conflict = nil
+    calibration.status = "Recording; add a second button if needed, then release all to review"
+  elseif not calibration.conflict then
+    calibration.status = "Hold one or two controller buttons; release to save or cancel"
+  end
+  return true
+end
+
 function InputSettingsUI.updateCalibration(keyboardEnter)
   local calibration = state.controllerCalibration
   if not calibration then
@@ -2816,6 +2924,9 @@ function InputSettingsUI.updateCalibration(keyboardEnter)
     return true
   end
 
+  if calibration.settingId == "controller_rewind" and calibration.stage ~= "confirm" then
+    return InputSettingsUI.updateRewindCapture(calibration)
+  end
   local controllerEvent = controllerMenuEvent()
   local keyboardCancel = InputSettingsUI.keyTriggered(Keyboard.KEY_ESCAPE)
   if keyboardCancel or (controllerEvent and controllerEvent.role == "back") then
@@ -2905,7 +3016,8 @@ function InputSettingsUI.updateCalibration(keyboardEnter)
 
   local candidate = pressed[1]
   local invalid = calibration.device == "keyboard" and not isValidOpenKey(candidate.button)
-    or (calibration.settingId == "controller_open" and InputSettingsUI.isReservedButton(candidate.button))
+    or (calibration.settingId == "controller_open" and (InputSettingsUI.isReservedButton(candidate.button)
+      or InputSettingsUI.rewindConflicts(state.controllerRewindBinding, candidate.button)))
   if invalid then
     calibration.stableFrames = 0
     calibration.candidateButton = nil
@@ -3135,6 +3247,7 @@ local function handleKeyboardAndController(entries)
   end
   local controllerOpen = false
   local openPressed, openIndex, openSource, openValue = controllerOpenPressed()
+  if state.rewindOpenBlocked then openPressed = false end
   if not state.open and openPressed then
     if state.controllerOpenIndex ~= openIndex or state.controllerOpenValue ~= openValue then
       state.controllerOpenHold = 0
@@ -3794,7 +3907,9 @@ function Presentation.entryHintCandidates(entry, isFavorite, effectPageCount)
     elseif mode == "mouse" then add("Click: set")
     else add("Enter: set") end
   elseif entry.kind == "setting_reset" then
-    if mode == "controller" then add("A: restore default")
+    if entry.settingId == "controller_rewind" then
+      add(mode == "controller" and "A: clear binding" or (mode == "mouse" and "Click: clear binding" or "Enter: clear binding"))
+    elseif mode == "controller" then add("A: restore default")
     elseif mode == "mouse" then add("Click: restore default")
     else add("Enter: restore default") end
   elseif entry.kind == "setting_toggle" then
@@ -3835,7 +3950,7 @@ function Presentation.entryHintCandidates(entry, isFavorite, effectPageCount)
   local candidates = { table.concat(actions, " · ") }
   if mode == "controller" then
     local primary = entry.kind == "setting_capture" and "A: set"
-      or (entry.kind == "setting_reset" and "A: restore"
+      or (entry.kind == "setting_reset" and (entry.settingId == "controller_rewind" and "A: clear" or "A: restore")
       or (entry.kind == "setting_toggle" and "A: toggle"
       or (entry.catalogAction == "disabled" and "Disabled"
       or (entry.catalogAction == "manual" and "A: help"
@@ -4232,6 +4347,8 @@ local function drawMenu(entries, mouse)
       footerTextY + rowStep, "body", TEXT.accent, fullDetailW)
     local hint = calibration and calibration.stage == "confirm"
       and "Enter/A: save · Esc/B: cancel"
+      or (calibration and calibration.settingId == "controller_rewind"
+        and "Release to save/cancel · Esc: cancel anytime · Timeout keeps old binding")
       or "Inputs are scanned only during setup · Esc/B: cancel · Timeout keeps the old setting"
     drawText(fittingText({ hint }, fullDetailW), fullDetailX,
       footerTextY + rowStep * 2, "body", TEXT.muted, fullDetailW)
@@ -4416,6 +4533,13 @@ local function onRender()
   local prototypeOwned = Presentation.nativePauseOwned()
   if prototypeOwned then processQueue() end
   local nativePauseOwnsScreen = paused and not prototypeOwned and state.runEndState ~= "game_over"
+  local restartPressed = not nativePauseOwnsScreen and state.inputMode == nil and restartActionPressed()
+  local rewindHandled = InputSettingsUI.updateRewindShortcut(not state.open and state.inputMode == nil
+    and not restartPressed and state.inputLease == nil
+    and not state.queue and not state.lifecycleRequest and not state.lifecycleReceipt
+    and (state.runEndState == "active" or state.runEndState == "game_over")
+    and (not paused or state.runEndState == "game_over")
+    and not (state.lastGameFrame and Game():GetFrameCount() < state.lastGameFrame))
   if nativePauseOwnsScreen then
     state.keyboardEnterPressed = ConsoleUI.keyboard.pressed(Keyboard.KEY_ENTER)
     if state.open then
@@ -4428,8 +4552,12 @@ local function onRender()
   -- R is text while an editor owns focus. Everywhere else it is a game-owned
   -- lifecycle boundary, so release all overlay state before the engine starts
   -- rebuilding players and controller assignments.
-  if state.inputMode == nil and restartActionPressed() then
+  if restartPressed then
     clearRunTransientState()
+    return
+  end
+  if rewindHandled and not state.open then
+    drawToast(Isaac.GetScreenWidth(), Isaac.GetScreenHeight())
     return
   end
   local inputLeaseBlocked = inputLeaseActive()

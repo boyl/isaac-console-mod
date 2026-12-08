@@ -9,8 +9,9 @@ local SearchAliases = include("scripts.search_aliases")
 
 ChineseConsole.pedestals = include("scripts.collectible_pedestals")
 ChineseConsole.keyboard = include("scripts.keyboard_input")
+ChineseConsole.rewindShortcut = include("scripts.controller_shortcut").new()
 
-local VERSION = "2.5.36"
+local VERSION = "2.5.37"
 local GRID_COLUMNS = 2
 local ITEMS_PER_PAGE = 8
 local CATEGORIES_PER_PAGE = 6
@@ -338,6 +339,7 @@ local state = {
   openKey = DEFAULT_OPEN_KEY,
   controllerFavoriteButton = nil,
   controllerOpenFallbackButton = nil,
+  controllerRewindBinding = nil,
   loaded = false,
   layoutSignature = nil,
   detailEntryId = nil,
@@ -650,6 +652,7 @@ InputSettingsUI.specs = {
   keyboard_open = { field = "openKey", default = DEFAULT_OPEN_KEY, device = "keyboard" },
   controller_favorite = { field = "controllerFavoriteButton", default = nil, device = "controller" },
   controller_open = { field = "controllerOpenFallbackButton", default = nil, device = "controller" },
+  controller_rewind = { field = "controllerRewindBinding", default = nil, device = "controller" },
   startup_hint = { field = "startupHintEnabled", default = true, device = "boolean" },
   close_after_command = { field = "closeAfterRegularCommand", default = true, device = "boolean" },
   hd_font = { field = "hdFontEnabled", default = false, device = "boolean" },
@@ -678,6 +681,14 @@ InputSettingsUI.entries = {
     kind = "setting_toggle", settingId = "hd_font" },
   { id = "pedestal_toggle", name = "地面生成（含底座）", en = "Ground Spawn (incl. Pedestals)", icon = "P",
     kind = "setting_toggle", settingId = "pedestal" },
+}
+InputSettingsUI.entries[#InputSettingsUI.entries + 1] = {
+  id = "controller_rewind_bind", name = "快捷回溯", en = "Quick Rewind", icon = "回",
+  kind = "setting_capture", settingId = "controller_rewind",
+}
+InputSettingsUI.entries[#InputSettingsUI.entries + 1] = {
+  id = "controller_rewind_clear", name = "清除回溯绑定", en = "Clear Rewind Binding", icon = "清",
+  kind = "setting_reset", settingId = "controller_rewind",
 }
 for _, entry in ipairs(InputSettingsUI.entries) do
   entry.cat = "input_settings"
@@ -1083,6 +1094,7 @@ function CustomCommandUI.buildSavePayload()
       .. "fullscreenCursorEnabled=" .. (state.fullscreenCursorEnabled == false and "0" or "1") .. "\n"
       .. "controllerFavoriteButton=" .. tostring(state.controllerFavoriteButton or "auto") .. "\n"
       .. "controllerOpenFallbackButton=" .. tostring(state.controllerOpenFallbackButton or "auto") .. "\n"
+      .. "controllerRewindBinding=" .. (state.controllerRewindBinding or "off") .. "\n"
       .. (state.favoriteOrderNeedsCatalogMigration and "" or "favoriteOrder=recent\n")
       .. "favorites=" .. table.concat(favoriteKeys, ",") .. "\n"
       .. "history=" .. table.concat(history, "|") .. "\n"
@@ -1105,7 +1117,18 @@ local function saveState()
   return true
 end
 
+function InputSettingsUI.rewindConflicts(binding, openButton)
+  if binding == nil or binding:find(",", 1, true) then return false end
+  local button = tonumber(binding)
+  if openButton ~= nil then return button == openButton end
+  return button == CONTROLLER_OPEN_BUTTONS.named or button == CONTROLLER_OPEN_BUTTONS.legacy
+end
+
 function InputSettingsUI.formatValue(settingId, value)
+  if settingId == "controller_rewind" then
+    if value == nil then return "未设置（关闭）" end
+    return "按钮 " .. value:gsub(",", " 与按钮 ")
+  end
   if settingId == "keyboard_open" then return openKeyName(value or DEFAULT_OPEN_KEY) end
   if settingId == "controller_favorite" or settingId == "controller_open" then
     return value ~= nil and ("自定义按钮 " .. value) or "自动"
@@ -1114,6 +1137,7 @@ function InputSettingsUI.formatValue(settingId, value)
 end
 
 function InputSettingsUI.captureLabel(settingId)
+  if settingId == "controller_rewind" then return "快捷回溯" end
   if settingId == "keyboard_open" then return "键盘呼出键" end
   if settingId == "controller_favorite" then return "手柄收藏键" end
   return "手柄呼出键"
@@ -1123,7 +1147,14 @@ function InputSettingsUI.applySetting(settingId, value)
   local spec = InputSettingsUI.specs[settingId]
   if not spec then return false, false, "未知设置" end
   local nextValue = value
-  if spec.device == "keyboard" then
+  if settingId == "controller_rewind" then
+    local valid
+    nextValue, valid = ChineseConsole.rewindShortcut.normalize(value)
+    if not valid then return false, false, "请设置一个或两个不同的手柄按钮" end
+    if InputSettingsUI.rewindConflicts(nextValue, state.controllerOpenFallbackButton) then
+      return false, false, "单键与手柄呼出冲突；请换键或录制双键组合"
+    end
+  elseif spec.device == "keyboard" then
     nextValue = tonumber(value)
     if not isValidOpenKey(nextValue) then return false, false, "该按键与菜单操作冲突" end
   elseif spec.device == "controller" then
@@ -1139,6 +1170,9 @@ function InputSettingsUI.applySetting(settingId, value)
   elseif type(value) ~= "boolean" then
     return false, false, "设置值无效"
   end
+  if settingId == "controller_open" and InputSettingsUI.rewindConflicts(state.controllerRewindBinding, nextValue) then
+    return false, false, "该按键与快捷回溯冲突；请先更改或清除回溯绑定"
+  end
   local previous = state[spec.field]
   if previous == nextValue then return true, false end
   state[spec.field] = nextValue
@@ -1148,6 +1182,7 @@ function InputSettingsUI.applySetting(settingId, value)
     debugLog("setting save failed; rollback " .. settingId .. ": " .. tostring(err))
     return false, false, tostring(err)
   end
+  if settingId == "controller_rewind" then ChineseConsole.rewindShortcut:reset() end
   if settingId == "controller_open" then
     state.controllerOpenHold = 0
     state.controllerOpenLatched = false
@@ -1159,6 +1194,10 @@ function InputSettingsUI.applySetting(settingId, value)
 end
 
 function InputSettingsUI.refreshEntries()
+  local rewind = InputSettingsUI.formatValue("controller_rewind", state.controllerRewindBinding)
+  InputSettingsUI.entries[12].name = "快捷回溯：" .. (state.controllerRewindBinding and "已设置" or "关闭")
+  InputSettingsUI.entries[12].desc = "当前：" .. rewind .. "。设置一个手柄按钮或两个按钮组合；按下执行一次回溯，全部松开后可再次触发。请避开游戏及其他 Mod 已用按键。"
+  InputSettingsUI.entries[13].desc = "清除快捷回溯绑定后关闭此功能。"
   InputSettingsUI.entries[11].name = "地面生成（含底座）：" .. InputSettingsUI.formatValue("pedestal", state.pedestalEnabled)
   InputSettingsUI.entries[11].desc = "开启后，道具以底座形式生成，饰品、卡牌和符文出现在角色附近，需自行拾取。药丸不受影响。"
   InputSettingsUI.entries[10].name = "高清字体：" .. (state.hdFontEnabled and "开启" or "关闭")
@@ -1198,6 +1237,7 @@ local function loadState()
   state.pedestalEnabled = false
   state.controllerFavoriteButton = nil
   state.controllerOpenFallbackButton = nil
+  state.controllerRewindBinding = nil
   state.customCommands:load("", nil)
   CustomCommandUI.rebuildEntries()
 
@@ -1266,6 +1306,15 @@ local function loadState()
     local normalized = normalizeControllerButton(savedOpenFallbackButton)
     if normalized ~= nil and not InputSettingsUI.isReservedButton(normalized) then
       state.controllerOpenFallbackButton = normalized
+    else
+      migrated = true
+    end
+  end
+  local savedRewind = ("\n" .. parseRaw):match("\ncontrollerRewindBinding=([^\n]*)")
+  if savedRewind ~= nil and savedRewind ~= "off" then
+    local normalized, valid = ChineseConsole.rewindShortcut.normalize(savedRewind)
+    if valid and not InputSettingsUI.rewindConflicts(normalized, state.controllerOpenFallbackButton) then
+      state.controllerRewindBinding = normalized
     else
       migrated = true
     end
@@ -1348,6 +1397,7 @@ function FavoriteModel.finalizeOrder(forceAvailableCatalog)
 end
 
 local function clearRunTransientState()
+  ChineseConsole.rewindShortcut:reset()
   if state.open then setMenuOpen(false) end
   lifecycleDispatcher.disarm()
   state.queue = nil
@@ -2769,6 +2819,23 @@ function InputSettingsUI.openSources()
   return sources
 end
 
+function InputSettingsUI.updateRewindShortcut(enabled)
+  state.rewindOpenBlocked = false
+  if state.controllerRewindBinding == nil then return false end
+  local index, suppressOpen = ChineseConsole.rewindShortcut:poll(state.controllerRewindBinding,
+    controllerCandidates(), controllerButtonPressed, enabled)
+  if index ~= nil then
+    markControllerInput(index)
+    queueCommand("rewind", 1)
+  end
+  if suppressOpen then
+    state.controllerOpenHold = 0
+    state.controllerOpenIndex, state.controllerOpenSource, state.controllerOpenValue = nil, nil, nil
+  end
+  state.rewindOpenBlocked = suppressOpen
+  return index ~= nil
+end
+
 local function controllerOpenPressed()
   if state.controllerOpenIndex ~= nil and state.controllerOpenValue ~= nil then
     return controllerButtonPressed(state.controllerOpenValue, state.controllerOpenIndex),
@@ -2826,6 +2893,47 @@ function InputSettingsUI.pressedKeyboardKeys()
   return pressed
 end
 
+function InputSettingsUI.updateRewindCapture(calibration)
+  if InputSettingsUI.keyTriggered(Keyboard.KEY_ESCAPE) then
+    InputSettingsUI.armInputLease("keyboard", Keyboard.KEY_ESCAPE, 0)
+    InputSettingsUI.cancelCalibration()
+    return true
+  end
+  local candidates = controllerCandidates()
+  if #candidates == 0 then
+    InputSettingsUI.cancelCalibration("未检测到已分配的手柄",
+      "请连接手柄并进入游戏后重试")
+    return true
+  end
+  local pressed = InputSettingsUI.pressedRawButtons(candidates)
+  if calibration.stage == "release" then
+    calibration.releaseFrames = #pressed == 0 and calibration.releaseFrames + 1 or 0
+    if calibration.releaseFrames < LIMITS.controllerCalibrationReleaseFrames then return true end
+    calibration.stage = "detect"
+  end
+  local result = ChineseConsole.rewindShortcut.record(calibration, pressed)
+  if result == "recorded" then
+    if InputSettingsUI.rewindConflicts(calibration.candidateButton, state.controllerOpenFallbackButton) then
+      calibration.candidateButton, calibration.candidateIndex = nil, nil
+      calibration.conflict = true
+      calibration.status = "单键与呼出冲突；请换键或录制双键组合"
+      return true
+    end
+    calibration.stage = "confirm"
+    calibration.status = InputSettingsUI.formatValue("controller_rewind", calibration.candidateButton)
+      .. "；Enter/A 保存，Esc/B 取消"
+    state.controllerIndex = calibration.candidateIndex
+  elseif result == "invalid" then
+    calibration.status = "仅支持同一手柄的一或两个按钮；请全部松开重试"
+  elseif result == "recording" then
+    calibration.conflict = nil
+    calibration.status = "正在录制；可加入第二个按钮，全部松开后确认"
+  elseif not calibration.conflict then
+    calibration.status = "请按住一个或两个手柄按钮；松开后确认或取消"
+  end
+  return true
+end
+
 function InputSettingsUI.updateCalibration(keyboardEnter)
   local calibration = state.controllerCalibration
   if not calibration then
@@ -2838,6 +2946,9 @@ function InputSettingsUI.updateCalibration(keyboardEnter)
     return true
   end
 
+  if calibration.settingId == "controller_rewind" and calibration.stage ~= "confirm" then
+    return InputSettingsUI.updateRewindCapture(calibration)
+  end
   local controllerEvent = controllerMenuEvent()
   local keyboardCancel = InputSettingsUI.keyTriggered(Keyboard.KEY_ESCAPE)
   if keyboardCancel or (controllerEvent and controllerEvent.role == "back") then
@@ -2926,7 +3037,8 @@ function InputSettingsUI.updateCalibration(keyboardEnter)
 
   local candidate = pressed[1]
   local invalid = calibration.device == "keyboard" and not isValidOpenKey(candidate.button)
-    or (calibration.settingId == "controller_open" and InputSettingsUI.isReservedButton(candidate.button))
+    or (calibration.settingId == "controller_open" and (InputSettingsUI.isReservedButton(candidate.button)
+      or InputSettingsUI.rewindConflicts(state.controllerRewindBinding, candidate.button)))
   if invalid then
     calibration.stableFrames = 0
     calibration.candidateButton = nil
@@ -3156,6 +3268,7 @@ local function handleKeyboardAndController(entries)
   end
   local controllerOpen = false
   local openPressed, openIndex, openSource, openValue = controllerOpenPressed()
+  if state.rewindOpenBlocked then openPressed = false end
   if not state.open and openPressed then
     if state.controllerOpenIndex ~= openIndex or state.controllerOpenValue ~= openValue then
       state.controllerOpenHold = 0
@@ -3809,7 +3922,9 @@ function Presentation.entryHintCandidates(entry, isFavorite, effectPageCount)
     elseif mode == "mouse" then add("点击设置")
     else add("Enter设置") end
   elseif entry.kind == "setting_reset" then
-    if mode == "controller" then add("A恢复默认")
+    if entry.settingId == "controller_rewind" then
+      add(mode == "controller" and "A清除绑定" or (mode == "mouse" and "点击清除绑定" or "Enter清除绑定"))
+    elseif mode == "controller" then add("A恢复默认")
     elseif mode == "mouse" then add("点击恢复默认")
     else add("Enter恢复默认") end
   elseif entry.kind == "setting_toggle" then
@@ -3850,7 +3965,7 @@ function Presentation.entryHintCandidates(entry, isFavorite, effectPageCount)
   local candidates = { table.concat(actions, " · ") }
   if mode == "controller" then
     local primary = entry.kind == "setting_capture" and "A设置"
-      or (entry.kind == "setting_reset" and "A恢复"
+      or (entry.kind == "setting_reset" and (entry.settingId == "controller_rewind" and "A清除" or "A恢复")
       or (entry.kind == "setting_toggle" and "A切换"
       or (entry.catalogAction == "disabled" and "已禁用"
       or (entry.catalogAction == "manual" and "A查看说明"
@@ -4244,6 +4359,8 @@ local function drawMenu(entries, mouse)
       footerTextY + rowStep, "body", TEXT.accent, fullDetailW)
     local hint = calibration and calibration.stage == "confirm"
       and "Enter/A 保存 · Esc/B 取消"
+      or (calibration and calibration.settingId == "controller_rewind"
+        and "松开后确认或取消 · Esc 随时取消 · 超时保留原设置")
       or "只在设置期间扫描输入 · Esc/B 取消 · 超时不修改原设置"
     drawText(fittingText({ hint }, fullDetailW), fullDetailX,
       footerTextY + rowStep * 2, "body", TEXT.muted, fullDetailW)
@@ -4430,6 +4547,13 @@ local function onRender()
   local prototypeOwned = Presentation.nativePauseOwned()
   if prototypeOwned then processQueue() end
   local nativePauseOwnsScreen = paused and not prototypeOwned and state.runEndState ~= "game_over"
+  local restartPressed = not nativePauseOwnsScreen and state.inputMode == nil and restartActionPressed()
+  local rewindHandled = InputSettingsUI.updateRewindShortcut(not state.open and state.inputMode == nil
+    and not restartPressed and state.inputLease == nil
+    and not state.queue and not state.lifecycleRequest and not state.lifecycleReceipt
+    and (state.runEndState == "active" or state.runEndState == "game_over")
+    and (not paused or state.runEndState == "game_over")
+    and not (state.lastGameFrame and Game():GetFrameCount() < state.lastGameFrame))
   if nativePauseOwnsScreen then
     state.keyboardEnterPressed = ChineseConsole.keyboard.pressed(Keyboard.KEY_ENTER)
     if state.open then
@@ -4442,8 +4566,12 @@ local function onRender()
   -- R is text while an editor owns focus. Everywhere else it is a game-owned
   -- lifecycle boundary, so release all overlay state before the engine starts
   -- rebuilding players and controller assignments.
-  if state.inputMode == nil and restartActionPressed() then
+  if restartPressed then
     clearRunTransientState()
+    return
+  end
+  if rewindHandled and not state.open then
+    drawToast(Isaac.GetScreenWidth(), Isaac.GetScreenHeight())
     return
   end
   local inputLeaseBlocked = inputLeaseActive()
