@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MOD_ROOT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "workshop-mod-en"
 HARNESS = Path(__file__).with_name("mock_game_harness.lua")
 EXPECTED_NAME = sys.argv[2] if len(sys.argv) > 2 else "Console UI"
-EXPECTED_VERSION = sys.argv[3] if len(sys.argv) > 3 else "2.5.4-en.32"
+EXPECTED_VERSION = sys.argv[3] if len(sys.argv) > 3 else "2.5.4-en.33"
 LUA_DLL_CANDIDATES = [
     Path(r"C:\Program Files\obs-studio\bin\64bit\lua51.dll"),
     Path(r"C:\Program Files\bililive\livehime\7.54.0.10521\lua51.dll"),
@@ -89,6 +89,12 @@ def run_scenario(dll: ctypes.CDLL, config: dict[str, object]) -> None:
 
 def scenarios() -> list[dict[str, object]]:
     result: list[dict[str, object]] = []
+    for backend in ("native", "repentogon"):
+        result.append(dict(scenario="batch_pause_handoff", label=f"batch pause handoff {backend}",
+                           repPlus=True, repentogon=backend == "repentogon", updatePause=backend == "repentogon"))
+    for case in ("missing_update", "missing_dispatch", "missing_receipt", "long_batch",
+                 "reset_during_batch", "reentrant_update", "reset_during_execute"):
+        result.append(dict(scenario="command_progress", label=f"command progress {case}", case=case, repPlus=True))
     for runtime, rep_plus, repentogon in (
         ("Repentance", False, False), ("Repentance+", True, False),
         ("REPENTOGON", True, True),

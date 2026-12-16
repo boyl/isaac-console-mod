@@ -11,7 +11,7 @@ ChineseConsole.pedestals = include("scripts.collectible_pedestals")
 ChineseConsole.keyboard = include("scripts.keyboard_input")
 ChineseConsole.rewindShortcut = include("scripts.controller_shortcut").new()
 
-local VERSION = "2.5.37"
+local VERSION = "2.5.38"
 local GRID_COLUMNS = 2
 local ITEMS_PER_PAGE = 8
 local CATEGORIES_PER_PAGE = 6
@@ -20,6 +20,7 @@ local MAX_SAVE_BYTES = 64 * 1024
 local MAX_FAVORITES = 2048
 local LIMITS = {
   repeatDelayFrames = 7,
+  commandStallRenders = 180,
   maxControllerButton = 31,
   controllerOpenHoldFrames = 30,
   controllerRemoveHoldFrames = 30,
@@ -453,10 +454,6 @@ function Presentation.nativePauseOwned()
   if Presentation.updatePauseAvailable then return state.open and not Game():IsPauseMenuOpen() end
   return type(IsaacConsoleNativePausePrototype) == "function"
     and IsaacConsoleNativePausePrototype(2) == true
-end
-function Presentation.commandFrame()
-  if Presentation.nativePauseOwned() then return Isaac.GetFrameCount() end
-  return Game():GetFrameCount()
 end
 function Presentation.deathOverlay(active)
   if type(IsaacConsoleNativeDeathOverlay) == "function" then
@@ -1840,7 +1837,11 @@ local function queueCommand(command, requestedCount, explicitRepeatMax, trustedU
   end
 
   if state.queue or state.lifecycleRequest or state.lifecycleReceipt then
-    showToast("上一条批量命令仍在执行", "warning", 90)
+    local message = state.lifecycleReceipt and "命令已派发，等待游戏更新"
+      or state.lifecycleRequest and "等待派发上一条命令"
+      or state.queue.total > 1 and "上一条批量命令仍在执行"
+      or "上一条命令仍在执行"
+    showToast(message, "warning", 90)
     return false
   end
 
@@ -1876,7 +1877,8 @@ local function queueCommand(command, requestedCount, explicitRepeatMax, trustedU
     groundPickup = groundPickup,
     total = count,
     done = 0,
-    nextFrame = Presentation.commandFrame(),
+    waitFrames = 0,
+    lastFrame = Game():GetFrameCount(),
     renderClock = Presentation.nativePauseOwned(),
     failed = nil,
     finished = false,
@@ -1979,9 +1981,10 @@ local function finishQueue(queue)
   end
 end
 
-local function processQueue()
+local function processQueue(fromRender)
   local queue = state.queue
-  if not queue then return end
+  if not queue or queue.executing then return end
+  if queue.finished then state.queue = nil; return end
   local rawTotal = tonumber(queue.total) or 1
   local rawDone = tonumber(queue.done) or 0
   queue.total = clamp(math.floor(rawTotal), 1, 99)
@@ -1990,23 +1993,35 @@ local function processQueue()
     debugLog("queue invariant corrected: done=" .. tostring(rawDone)
       .. "; total=" .. tostring(rawTotal))
   end
-  if queue.finished or queue.done >= queue.total then
+  if queue.done >= queue.total then
     finishQueue(queue)
     return
   end
-  local frame = queue.renderClock and Isaac.GetFrameCount() or Game():GetFrameCount()
-  if frame < queue.nextFrame then return end
+  -- Only count frames in the active clock domain. The game clock freezes
+  -- during menu pause and the render clock keeps ticking during real pause.
+  local frame = Game():GetFrameCount()
+  local elapsed = fromRender and 1 or 0
+  if not fromRender and not queue.renderClock and queue.lastFrame then
+    elapsed = math.max(0, frame - queue.lastFrame)
+  end
+  queue.renderClock, queue.lastFrame = fromRender, frame
+  queue.waitFrames = math.max(0, (queue.waitFrames or 0) - elapsed)
+  if elapsed > 0 then queue.idleRenders = 0 end
+  if queue.waitFrames > 0 then return end
 
   local ok, result, reason
+  queue.executing = true
   if queue.groundPickup then
     ok, result, reason = pcall(ChineseConsole.pedestals.spawn, queue.groundPickup)
-    if ok and result == false then
-      queue.failed = reason == "no_space" and "附近没有可用空位" or "物品无效或无法生成"
-      finishQueue(queue)
-      return
-    end
   else
     ok, result = pcall(Isaac.ExecuteCommand, queue.command)
+  end
+  queue.executing = false
+  if state.queue ~= queue then return end
+  if queue.groundPickup and ok and result == false then
+    queue.failed = reason == "no_space" and "附近没有可用空位" or "物品无效或无法生成"
+    finishQueue(queue)
+    return
   end
   if not ok then
     queue.failed = tostring(result or "Lua API 拒绝执行")
@@ -2018,7 +2033,8 @@ local function processQueue()
   if queue.done >= queue.total then
     finishQueue(queue)
   else
-    queue.nextFrame = frame + LIMITS.repeatDelayFrames
+    queue.waitFrames = LIMITS.repeatDelayFrames
+    queue.idleRenders = 0
   end
 end
 
@@ -2026,6 +2042,7 @@ local function finalizeLifecycleReceipt()
   local receipt = state.lifecycleReceipt
   if not receipt then return end
   receipt.stableUpdates = (receipt.stableUpdates or 0) + 1
+  receipt.idleRenders = 0
   if receipt.stableUpdates < 2 then return end
   state.lifecycleReceipt = nil
   addHistory(receipt.command, 1)
@@ -2058,7 +2075,7 @@ local function onUpdate()
   end
   state.lastGameFrame = frame
   finalizeLifecycleReceipt()
-  processQueue()
+  processQueue(false)
 end
 
 local function currentCategory()
@@ -4535,6 +4552,35 @@ function Presentation.traceMenu()
     debugLog("menu-state " .. signature)
   end
 end
+-- Never reissue a command whose outcome is unknown. Count only usable
+-- renders without progress, excluding time spent in the native pause menu.
+function lifecycleDispatcher.checkProgress()
+  local pending = state.queue or state.lifecycleRequest or state.lifecycleReceipt
+  if not pending or pending.executing then return end
+  pending.idleRenders = (pending.idleRenders or 0) + 1
+  if pending.idleRenders < LIMITS.commandStallRenders then return end
+  if state.queue then
+    debugLog("command stalled: queue " .. pending.done .. "/" .. pending.total)
+    if pending.done > 0 then
+      pending.failed = "执行停滞，已取消剩余次数"
+      finishQueue(pending)
+    else
+      state.queue = nil
+      state.repeatCount = 1
+      showToast("游戏未更新，命令已取消", "error", 180)
+    end
+  elseif state.lifecycleRequest then
+    debugLog("command stalled: awaiting render dispatch")
+    lifecycleDispatcher.disarm()
+    state.lifecycleRequest = nil
+    showToast("命令未能派发，已取消", "error", 180)
+  else
+    debugLog("command stalled: awaiting stable updates")
+    state.lifecycleReceipt = nil
+    showToast("命令已派发，结果未确认", "warning", 180)
+  end
+end
+
 local function onRender()
   Presentation.deathOverlay(false)
   loadState()
@@ -4545,7 +4591,6 @@ local function onRender()
   state.controllerCandidateSnapshot = nil
   local paused = Game():IsPaused()
   local prototypeOwned = Presentation.nativePauseOwned()
-  if prototypeOwned then processQueue() end
   local nativePauseOwnsScreen = paused and not prototypeOwned and state.runEndState ~= "game_over"
   local restartPressed = not nativePauseOwnsScreen and state.inputMode == nil and restartActionPressed()
   local rewindHandled = InputSettingsUI.updateRewindShortcut(not state.open and state.inputMode == nil
@@ -4570,6 +4615,12 @@ local function onRender()
     clearRunTransientState()
     return
   end
+  if state.queue and state.queue.lastFrame and Game():GetFrameCount() < state.queue.lastFrame then
+    clearRunTransientState()
+    return
+  end
+  if prototypeOwned then processQueue(true) end
+  lifecycleDispatcher.checkProgress()
   if rewindHandled and not state.open then
     drawToast(Isaac.GetScreenWidth(), Isaac.GetScreenHeight())
     return

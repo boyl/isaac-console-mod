@@ -4503,6 +4503,118 @@ local scenarios = {
   controller_enumeration_failure = testControllerEnumerationFailure,
 }
 
+scenarios.batch_pause_handoff = function()
+  local gameFrame, pauseMenu = 1234, false
+  game.GetFrameCount = function() return gameFrame end
+  game.IsPauseMenuOpen = function() return pauseMenu end
+  local owned = false
+  IsaacConsoleNativePausePrototype = function(op)
+    if op == 1 then owned = true elseif op == 0 then owned = false end
+    return owned and not pauseMenu
+  end
+  onStarted()
+  -- The game clock stops when the menu acquires pause in the middle of a batch.
+  assertTrue(queueCommand("giveitem c1", 4), "batch refused")
+  onUpdate()
+  gameFrame = gameFrame + 2
+  onUpdate()
+  openMenu()
+  TEST.paused = true
+  for _ = 1, 9 do renderFrame() end
+  assertEqual(#TEST.executed, 2, "batch stopped on the frozen game clock or rushed remaining items")
+  pauseMenu = true
+  for _ = 1, 220 do renderFrame() end
+  assertEqual(#TEST.executed, 2, "game pause ran the batch")
+  assertTrue(state.queue ~= nil, "game pause discarded the batch")
+  pauseMenu = false
+  renderFrame()
+  assertEqual(#TEST.executed, 2, "game pause time advanced the queue")
+  pressKey(Keyboard.KEY_F6)
+  TEST.paused = false
+  assertEqual(state.open, false, "handoff did not release the menu")
+  for _ = 1, 20 do gameFrame = gameFrame + 1; onUpdate(); onUpdate() end
+  assertEqual(#TEST.executed, 4, "return to update lost or duplicated batch items")
+  assertEqual(state.queue, nil, "batch still locked")
+  assertTrue(queueCommand("giveitem c2", 1), "next command blocked after handoff")
+  onUpdate()
+  assertEqual(TEST.executed[5], "giveitem c2", "next command not executed")
+end
+
+scenarios.command_progress = function()
+  local case = TEST_CONFIG.case
+  onStarted()
+  if case == "long_batch" then
+    assertTrue(queueCommand("giveitem c1", 99), "long batch refused")
+    for _ = 1, 700 do renderFrame(); onUpdate(); onUpdate() end
+    assertEqual(#TEST.executed, 99, "healthy batch expired or duplicated")
+    assertEqual(state.queue, nil, "long batch never finished")
+    assertEqual(state.history[1], "giveitem c1 ×99", "batch history count")
+  elseif case == "missing_dispatch" or case == "missing_receipt" then
+    onGameEnd(registeredMod, true)
+    TEST.paused = true
+    assertTrue(queueCommand("rewind", 1), "rewind refused")
+    local dispatched = case == "missing_receipt"
+    if dispatched then renderFrame() end
+    -- The normal renderer still runs, but no update or one-shot callback follows.
+    for _ = 1, 210 do TEST.frame = TEST.frame + 1; onRender() end
+    assertTrue(not state.lifecycleRequest and not state.lifecycleReceipt, "lifecycle lock never released")
+    assertEqual(state.history[1], nil, "unconfirmed command recorded as completed")
+    renderFrame()
+    assertEqual(#TEST.executed, dispatched and 1 or 0, "late dispatch replayed command")
+    assertTrue(queueCommand("restart", 1), "next lifecycle command blocked")
+    renderFrame()
+    assertEqual(TEST.executed[#TEST.executed], "restart", "next lifecycle command lost")
+    return
+  elseif case == "reentrant_update" or case == "reset_during_execute" then
+    local execute = Isaac.ExecuteCommand
+    Isaac.ExecuteCommand = function(cmd)
+      execute(cmd)
+      Isaac.ExecuteCommand = execute
+      if case == "reentrant_update" then onUpdate() else onStarted() end
+    end
+    assertTrue(queueCommand("giveitem c1", 1), "reentry setup refused")
+    onUpdate()
+    assertEqual(#TEST.executed, 1, "nested callback duplicated the command")
+    assertEqual(state.queue, nil, "nested callback retained the queue")
+    if case == "reset_during_execute" then
+      assertEqual(state.history[1], nil, "completed old command after new game started")
+    end
+  elseif case == "reset_during_batch" then
+    TEST.frame = 400
+    onUpdate()
+    openMenu()
+    IsaacConsoleNativePausePrototype = function(op) return op == 2 and state.open end
+    state.closeAfterRegularCommand = false
+    assertTrue(queueCommand("giveitem c1", 3), "reset batch refused")
+    game.GetFrameCount = function() return 0 end
+    renderFrame()
+    assertEqual(#TEST.executed, 0, "stale queue ran in new game before first update")
+    onUpdate()
+    assertEqual(state.queue, nil, "stale queue survived reset")
+  else
+    openMenu()
+    state.closeAfterRegularCommand = false
+    assertTrue(queueCommand("giveitem c1", 1), "ordinary command refused")
+    assertEqual(queueCommand("giveitem c2", 1), false, "concurrent command accepted")
+    for _ = 1, 210 do renderFrame() end
+    assertEqual(state.queue, nil, "ordinary command blocked indefinitely without update")
+    assertEqual(state.history[1], nil, "unexecuted command recorded in history")
+    assertEqual(#TEST.executed, 0, "ordinary command ran from unowned render")
+    assertEqual(state.toast.kind, "error", "stalled command failed silently")
+    assertTrue(queueCommand("giveitem c1", 4), "partial batch refused")
+    onUpdate()
+    for _ = 1, 210 do renderFrame() end
+    assertEqual(state.queue, nil, "partial batch never released")
+    assertEqual(#TEST.executed, 1, "expired batch replayed command")
+    assertEqual(state.history[1], "giveitem c1", "partial batch recorded wrong count")
+  end
+  local before = #TEST.executed
+  assertTrue(queueCommand("giveitem c2", 1), "next command still blocked")
+  onUpdate()
+  assertEqual(#TEST.executed, before + 1, "next command did not execute exactly once")
+  assertEqual(TEST.executed[#TEST.executed], "giveitem c2", "wrong command after recovery")
+end
+
 scenarios.repentogon_update_pause = function()
   local update = TEST.callbacks[ModCallbacks.MC_PRE_UPDATE]
   assertTrue(type(update) == "function", "update pause callback missing")

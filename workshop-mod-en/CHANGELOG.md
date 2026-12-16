@@ -1,3 +1,7 @@
+## 2.5.4-en.33
+
+- Fixed a freeze when opening or closing the menu during a batch. Remaining commands now continue across pause changes. If a command stalls, the menu reports it and accepts new commands again.
+
 ## 2.5.4-en.32
 
 - Added built-in Quick Rewind settings for one controller button or a two-button chord. A press executes once; release all bound buttons to use it again. Unbound by default; clearing the binding disables it. No new MCM settings.

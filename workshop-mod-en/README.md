@@ -1,4 +1,4 @@
-> 2.5.4-en.32: Quick Rewind supports one controller button or a two-button chord. Press to rewind once, then release all bound buttons before using it again. Off until configured; clearing the binding disables it. Configure it in built-in Settings, without MCM.
+> 2.5.4-en.33 · Fixed a freeze when opening or closing the menu during a batch. Remaining commands now continue across pause changes. If a command stalls, the menu reports it and accepts new commands again.
 
 # Console UI
 
