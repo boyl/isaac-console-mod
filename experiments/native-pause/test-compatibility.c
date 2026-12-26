@@ -68,6 +68,118 @@ static unsigned char *map_exe(const char *path) {
     }
     free(file);return image;
 }
+
+/* 原始磁盘映像没有已绑定的导入表。测试按实测导入槽模拟 Windows 绑定。
+   只在私有映像中破坏各处引用，磁盘上的游戏文件不变。 */
+static void check_j527(unsigned char *image,HMODULE lua) {
+    const Runtime *r;
+    unsigned i;
+    const struct { unsigned at; const char *message; } changes[]={
+        {0x3097eb,"J527 wrong IsPaused field rejected"},
+        {0x57209d,"J527 wrong Console input field rejected"},
+        {0x5720ae,"J527 wrong Console update field rejected"},
+        {0x571fe7,"J527 wrong initial Game global rejected"},
+        {0x571ff0,"J527 changed conditional target rejected"},
+        {0x571ff8,"J527 changed null branch rejected"},
+        {0x5720a8,"J527 wrong update Game global rejected"},
+        {0x5720b9,"J527 wrong following Game global rejected"},
+        {0x5720a2,"J527 wrong Console input target rejected"},
+        {0x2969b0,"J527 wrong input signature rejected"},
+        {0x297a20,"J527 wrong render signature rejected"},
+        {0x74343c,"J527 mismatched Lua export rejected"}
+    };
+    *(void **)(image+0x74343c)=(void *)GetProcAddress(lua,"lua_pcallk");
+    r=select_runtime(unknown_hash,image,lua);
+    check(r && r->console_offset==0x695d8 && r->paused==0x3097e0
+          && r->game_ptr==0x8a3638 && r->input==0x2969b0
+          && r->render==0x297a20 && r->pcall_iat==0x74343c,
+          "actual J527 discovers all pause dependencies");
+    for(i=0;i<sizeof(changes)/sizeof(*changes);i++) {
+        image[changes[i].at]^=1;
+        check(!select_runtime(unknown_hash,image,lua),changes[i].message);
+        image[changes[i].at]^=1;
+    }
+    memcpy(image+0x1000,image+0x572089,64);
+    check(!select_runtime(unknown_hash,image,lua),"J527 duplicate input dispatch rejected");
+    memset(image+0x1000,0xcc,64);
+    memcpy(image+0x1000,image+0x3097e0,48);
+    check(!select_runtime(unknown_hash,image,lua),"J527 duplicate pause query rejected");
+    memset(image+0x1000,0xcc,48);
+    memcpy(image+0x1000,image+0x2969b0,64);
+    memset(image+0x2969b0,0xcc,64);
+    *(int32_t *)(image+0x5720a2)=0x1000-0x5720a6;
+    r=select_runtime(unknown_hash,image,lua);
+    check(r && r->input==0x1000,"J527 follows relocated input target");
+}
+
+static void check_j514(unsigned char *image,HMODULE lua) {
+    const Runtime *selected;
+    *(void **)(image+0x73b43c)=(void *)GetProcAddress(lua,"lua_pcallk");
+    selected=select_runtime(unknown_hash,image,lua);
+    check(selected && selected->input==0x291da0 && selected->render==0x292e10
+        && selected->game_ptr==0x89a5f8 && selected->pcall_iat==0x73b43c,
+        "actual J514 discovers relocated runtime without a hash allowlist entry");
+    {
+        PauseImage view; DeathLayout layout;
+        check(inspect_image(image,&view),"inspect actual image for death renderer");
+        check(discover_death_layout(&view,selected,&layout) && layout.render==0x5b0000 && layout.hints==0x24a60,
+            "actual J514 death render and hints discovered with ABI validation");
+        { unsigned sites[]={0x3033cc,0x5b0000,0x5b0049,0x5b0058,0x5b0f0b,0x24a60,0x24f24,0x56b9c5};unsigned k;
+          for(k=0;k<sizeof(sites)/sizeof(sites[0]);k++) {image[sites[k]]^=1;
+            check(!discover_death_layout(&view,selected,&layout),"changed death field, call, entry or ABI rejected");image[sites[k]]^=1;
+          }
+        }
+        /* 同一函数整体移动，内部相对分支不变，仅修改调用点。 */
+        memcpy(image+0x2000,image+0x5b0000,0xf10);
+        memset(image+0x5b0000,0xcc,0xf10);
+        *(int32_t *)(image+0x3033d1)=0x2000-0x3033d5;
+        check(discover_death_layout(&view,selected,&layout) && layout.render==0x2000,
+            "death renderer relocation accepted without new hash or RVA");
+        memcpy(image+0x5b0000,image+0x2000,0xf10);memset(image+0x2000,0xcc,0xf10);
+        *(int32_t *)(image+0x3033d1)=0x5b0000-0x3033d5;
+    }
+    image[0x30419b]^=1;
+    check(!select_runtime(unknown_hash,image,lua),"J514 changed Console field rejected");image[0x30419b]^=1;
+    image[0x56ae16]^=4;
+    check(!select_runtime(unknown_hash,image,lua),"J514 wrong singleton reference rejected");image[0x56ae16]^=4;
+    *(void **)(image+0x73b43c)=0;
+    check(!select_runtime(unknown_hash,image,lua),"J514 mismatched Lua IAT rejected");
+    *(void **)(image+0x73b43c)=(void *)GetProcAddress(lua,"lua_pcallk");
+    image[0x292e18]^=1;
+    check(!select_runtime(unknown_hash,image,lua),"J514 changed render signature rejected");image[0x292e18]^=1;
+    image[0x40]^=1;
+    check(select_runtime("modified-non-code",image,lua)!=0,"J514 unrelated modification accepted");
+    {
+        void *saved=*(void **)(image+0x73b440);
+        *(void **)(image+0x73b440)=(void *)GetProcAddress(lua,"lua_pcallk");
+        check(!select_runtime(unknown_hash,image,lua),"duplicate Lua IAT identity rejected");
+        *(void **)(image+0x73b440)=saved;
+        memcpy(image+0x1500,image+0x56ae13,38);
+        check(!select_runtime(unknown_hash,image,lua),"ambiguous Game input reference rejected");
+        memset(image+0x1500,0xcc,38);
+    }
+    memcpy(image+0x1000,image+0x304190,40);
+    check(!select_runtime(unknown_hash,image,lua),"ambiguous pause signature rejected");
+    memset(image+0x1000,0xcc,40);
+    memcpy(image+0x1000,image+0x292e10,80);
+    check(!select_runtime(unknown_hash,image,lua),"ambiguous render signature rejected");
+    memset(image+0x292e10,0xcc,80);
+    selected=select_runtime(unknown_hash,image,lua);
+    check(selected && selected->render==0x1000,"render relocated again without new version data");
+    memcpy(image+0x1100,image+0x291da0,80);
+    memset(image+0x291da0,0xcc,80);
+    *(int32_t *)(image+0x56ae24)=0x1100-0x56ae28;
+    selected=select_runtime(unknown_hash,image,lua);
+    check(selected && selected->input==0x1100,"input relocated again through verified call relationship");
+    memcpy(image+0x1200,image+0x304190,80);memset(image+0x304190,0xcc,80);
+    selected=select_runtime(unknown_hash,image,lua);
+    check(selected && selected->paused==0x1200,"pause query relocated without version data");
+    *(uintptr_t *)(image+0x56ae15)=(uintptr_t)(image+0x89a6f8);
+    *(uintptr_t *)(image+0x56ae2a)=(uintptr_t)(image+0x89a6f8);
+    selected=select_runtime(unknown_hash,image,lua);
+    check(selected && selected->game_ptr==0x89a6f8,"both independent references track relocated Game slot");
+}
+
 int main(int argc,char **argv) {
     HMODULE lua; unsigned char *image; int rep; const Runtime *selected;
     char *logtext;size_t logsize,logcapacity;
@@ -145,71 +257,36 @@ int main(int argc,char **argv) {
     {unsigned sites[]={0x5afb20,0x3033ca,0x5afb61,0x5b0a15,0x24a60,0x56b5ef,0x24f1e};unsigned k;
       for(k=0;k<7;k++){image[sites[k]]^=1;check(!death_layout_matches(image,0x900000,runtimes[3].sha256),"known J510 death drift rejected");image[sites[k]]^=1;}}
     VirtualFree(image,0,MEM_RELEASE);
+    /* 即使本机已升级，也实际执行旧的 J514 结构路径。 */
+    image=fixture();
+    {
+        IMAGE_NT_HEADERS32 *nt=(void *)(image+0x80);
+        IMAGE_DATA_DIRECTORY *iat=&nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IAT];
+        iat->VirtualAddress=0x73b43c; iat->Size=8;
+        *(void **)(image+0x73b43c)=(void *)GetProcAddress(lua,"lua_pcallk");
+        bytes(image+0x304190,"8bd1568b350000000083ba6894060000741a8b8e000000008b86000000003bc8");
+        bytes(image+0x291da0,"558bec6aff680000000064a1000000005083ec3c535657a10000000033c5508d45f464a3000000008bf1");
+        bytes(image+0x292e10,"538bdc83ec0883e4f883c404558b6b04896c24048bec6aff680000000064a100000000505381ec78010000a10000000033c58945ec5657508d45f464a3000000008bf1897588");
+        bytes(image+0x2000,"8b350000000085f6740b8d8e68940600e8000000008b0d000000008d8968940600e800000000");
+        *(uintptr_t *)(image+0x2002)=*(uintptr_t *)(image+0x2017)=(uintptr_t)(image+0x89a5f8);
+        *(int32_t *)(image+0x2011)=0x291da0-0x2015;
+        selected=select_runtime(unknown_hash,image,lua);
+        check(selected && selected->console_offset==0x69468 && selected->game_ptr==0x89a5f8
+            && selected->input==0x291da0 && selected->render==0x292e10,"J514 structural fixture preserved");
+        image[0x2017]^=4;
+        check(!select_runtime(unknown_hash,image,lua),"J514 conflicting singleton rejected");
+    }
+    VirtualFree(image,0,MEM_RELEASE);
     image=map_exe(argv[2]);check(image!=0,"map actual Rep+ EXE without execution");
-    *(void **)(image+0x73b43c)=(void *)GetProcAddress(lua,"lua_pcallk");
-    selected=select_runtime(unknown_hash,image,lua);
-    check(selected && selected->input==0x291da0 && selected->render==0x292e10
-        && selected->game_ptr==0x89a5f8 && selected->pcall_iat==0x73b43c,
-        "actual J514 discovers relocated runtime without a hash allowlist entry");
-    {
-        PauseImage view; DeathLayout layout;
-        check(inspect_image(image,&view),"inspect actual image for death renderer");
-        check(discover_death_layout(&view,selected,&layout) && layout.render==0x5b0000 && layout.hints==0x24a60,
-            "actual J514 death render and hints discovered with ABI validation");
-        { unsigned sites[]={0x3033cc,0x5b0000,0x5b0049,0x5b0058,0x5b0f0b,0x24a60,0x24f24,0x56b9c5};unsigned k;
-          for(k=0;k<sizeof(sites)/sizeof(sites[0]);k++) {image[sites[k]]^=1;
-            check(!discover_death_layout(&view,selected,&layout),"changed death field, call, entry or ABI rejected");image[sites[k]]^=1;
-          }
-        }
-        /* 同一函数整体移动，内部相对分支不变，仅修改调用点。 */
-        memcpy(image+0x2000,image+0x5b0000,0xf10);
-        memset(image+0x5b0000,0xcc,0xf10);
-        *(int32_t *)(image+0x3033d1)=0x2000-0x3033d5;
-        check(discover_death_layout(&view,selected,&layout) && layout.render==0x2000,
-            "death renderer relocation accepted without new hash or RVA");
-        memcpy(image+0x5b0000,image+0x2000,0xf10);memset(image+0x2000,0xcc,0xf10);
-        *(int32_t *)(image+0x3033d1)=0x5b0000-0x3033d5;
+    { PauseImage view;
+      check(inspect_image(image,&view) && view.size>=0x89a6fc,"Rep+ test image has expected bounds");
     }
-    image[0x30419b]^=1;
-    check(!select_runtime(unknown_hash,image,lua),"J514 changed Console field rejected");image[0x30419b]^=1;
-    image[0x56ae16]^=4;
-    check(!select_runtime(unknown_hash,image,lua),"J514 wrong singleton reference rejected");image[0x56ae16]^=4;
-    *(void **)(image+0x73b43c)=0;
-    check(!select_runtime(unknown_hash,image,lua),"J514 mismatched Lua IAT rejected");
-    *(void **)(image+0x73b43c)=(void *)GetProcAddress(lua,"lua_pcallk");
-    image[0x292e18]^=1;
-    check(!select_runtime(unknown_hash,image,lua),"J514 changed render signature rejected");image[0x292e18]^=1;
-    image[0x40]^=1;
-    check(select_runtime("modified-non-code",image,lua)!=0,"J514 unrelated modification accepted");
-    {
-        void *saved=*(void **)(image+0x73b440);
-        *(void **)(image+0x73b440)=(void *)GetProcAddress(lua,"lua_pcallk");
-        check(!select_runtime(unknown_hash,image,lua),"duplicate Lua IAT identity rejected");
-        *(void **)(image+0x73b440)=saved;
-        memcpy(image+0x1500,image+0x56ae13,38);
-        check(!select_runtime(unknown_hash,image,lua),"ambiguous Game input reference rejected");
-        memset(image+0x1500,0xcc,38);
+    if(!memcmp(image+0x3097e0,"\x8b\xd1\x56\x8b\x35",5)) {
+        check_j527(image,lua);
+    } else {
+        check(!memcmp(image+0x304190,"\x8b\xd1\x56\x8b\x35",5),"recognized J514 test image");
+        check_j514(image,lua);
     }
-    memcpy(image+0x1000,image+0x304190,40);
-    check(!select_runtime(unknown_hash,image,lua),"ambiguous pause signature rejected");
-    memset(image+0x1000,0xcc,40);
-    memcpy(image+0x1000,image+0x292e10,80);
-    check(!select_runtime(unknown_hash,image,lua),"ambiguous render signature rejected");
-    memset(image+0x292e10,0xcc,80);
-    selected=select_runtime(unknown_hash,image,lua);
-    check(selected && selected->render==0x1000,"render relocated again without new version data");
-    memcpy(image+0x1100,image+0x291da0,80);
-    memset(image+0x291da0,0xcc,80);
-    *(int32_t *)(image+0x56ae24)=0x1100-0x56ae28;
-    selected=select_runtime(unknown_hash,image,lua);
-    check(selected && selected->input==0x1100,"input relocated again through verified call relationship");
-    memcpy(image+0x1200,image+0x304190,80);memset(image+0x304190,0xcc,80);
-    selected=select_runtime(unknown_hash,image,lua);
-    check(selected && selected->paused==0x1200,"pause query relocated without version data");
-    *(uintptr_t *)(image+0x56ae15)=(uintptr_t)(image+0x89a6f8);
-    *(uintptr_t *)(image+0x56ae2a)=(uintptr_t)(image+0x89a6f8);
-    selected=select_runtime(unknown_hash,image,lua);
-    check(selected && selected->game_ptr==0x89a6f8,"both independent references track relocated Game slot");
     VirtualFree(image,0,MEM_RELEASE);
     logcapacity=(size_t)ftell(logfile)+1;
     logtext=malloc(logcapacity);check(logtext!=0,"allocate complete diagnostic capture");

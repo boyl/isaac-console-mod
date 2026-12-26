@@ -52,7 +52,7 @@ The Lua shader fully covers the Game Over paper and native Exit / Restart hints 
 Console UI and Isaac Chinese Console use the same F6 and L3 shortcuts. You may subscribe to both, but enable only one language version at a time.
 
 [h1]Optional Native Pause Companion[/h1]
-For Repentance/Repentance+, download native-pause-0.2.5.zip from [url=https://github.com/boyl/isaac-console-mod/releases/tag/native-pause-v0.2.5]Native Pause 0.2.5[/url] to pause automatically while the menu is open. Completely exit the game, extract the archive and run install.cmd (requires PowerShell 7), selecting the game folder containing isaac-ng.exe. Follow README.md for upgrades and uninstall.cmd for removal. Install once; it loads with the game. Existing menu features remain usable without it.
+[url=https://github.com/boyl/isaac-console-mod/releases/tag/native-pause-v0.2.6]Native Pause 0.2.6[/url] restores automatic pause when opening the menu on Repentance+ 1.9.7.22 (J527). Pause, item commands and resume were tested in single-player with the Chinese UI. Download native-pause-0.2.6.zip separately, exit the game and follow README.md. For a scripted upgrade, run uninstall.cmd from the old package before running the new install.cmd (PowerShell 7 required). For manual upgrades, follow the instructions and keep any other loader intact.
 
 Known versions are recognized first. An EXE hash outside the allowlist now triggers automatic compatibility checks; a compatible EXE is enabled instead of being rejected solely because its hash differs. If critical code or memory layouts are incompatible, only native pause is disabled, the reason is logged, and other menu features remain available.
 

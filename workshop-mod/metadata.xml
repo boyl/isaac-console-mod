@@ -52,7 +52,7 @@
 中文版与英文版使用相同的 F6 和 L3 呼出方式；可以同时订阅，但请只启用一个语言版本。
 
 [h1]可选原生暂停组件[/h1]
-Repentance/Repentance+ 如需在打开菜单时自动暂停，请另行下载 [url=https://github.com/boyl/isaac-console-mod/releases/tag/native-pause-v0.2.5]原生暂停组件 0.2.5[/url] 的 native-pause-0.2.5.zip。完全退出游戏后，解压并运行包内 install.cmd（需要 PowerShell 7），按提示选择含 isaac-ng.exe 的游戏目录；升级和卸载请遵循包内 README.md，卸载入口为 uninstall.cmd。安装一次后随游戏加载；不安装仍可使用原有菜单功能。
+[url=https://github.com/boyl/isaac-console-mod/releases/tag/native-pause-v0.2.6]原生暂停组件 0.2.6[/url] 修复了 Repentance+ 1.9.7.22（J527）打开菜单时无法自动暂停的问题。已在中文版单人局验证暂停、执行命令和关闭后恢复。需要自动暂停的玩家请另行下载 native-pause-0.2.6.zip。完全退出游戏，解压后按 README.md 安装。使用脚本安装的旧版请先运行旧包的 uninstall.cmd，再运行新版 install.cmd（需 PowerShell 7）。手动升级请按说明替换插件，保留其他加载器。
 
 已知版本优先识别；EXE 哈希不在白名单时会自动检测兼容性，通过后启用，不再仅因哈希不同停用。关键代码或内存布局不兼容时，仅停用原生暂停并记录原因，菜单其他功能继续可用。
 

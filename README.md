@@ -10,7 +10,7 @@
 
 ## 可选原生暂停组件安装
 
-[下载原生暂停 0.2.5](https://github.com/boyl/isaac-console-mod/releases/tag/native-pause-v0.2.5)，选择 `native-pause-0.2.5.zip`，包含 Repentance+ J514 兼容修复。
+[下载原生暂停 0.2.6](https://github.com/boyl/isaac-console-mod/releases/tag/native-pause-v0.2.6)，选择 `native-pause-0.2.6.zip`。此版本修复 Repentance+ 1.9.7.22（J527）打开控制台时无法自动暂停的问题。已在中文版单人局验证暂停、菜单命令和恢复。升级前请退出游戏，按包内 README.md 操作。
 
 [安装说明与目录结构示意](experiments/native-pause/AUTOLOAD-RELEASE.md#安装后的目录结构示意)包含原版和忏悔龙两种布局。插件必须位于实际 EXE 目录下的 scripts 子目录；请保留下载包 game-files 内的目录结构。
 

@@ -127,11 +127,11 @@ No installer, no PowerShell and no external tool is required.
 [list]
 [*][b]External Item Descriptions (EID)[/b] - adds names and effect text for extra objects; this Mod never copies or edits EID files
 [*][b]Mod Config Menu (MCM)[/b] - optional mirror of basic settings; Quick Rewind is configured only in built-in Settings
-[*][b]Native pause component[/b] - download [url=https://github.com/boyl/isaac-console-mod/releases/tag/native-pause-v0.2.5]native-pause-0.2.5.zip[/url] separately for automatic pause, including Repentance+ J514. Close the game, extract the package and follow its README.md. It is not required for the death menu. Workshop and Nexus Mod downloads do not install it.
+[*][b]Optional Native Pause 0.2.6[/b] restores automatic pause on Repentance+ 1.9.7.22 (J527). Download [url=https://github.com/boyl/isaac-console-mod/releases/tag/native-pause-v0.2.6]native-pause-0.2.6.zip[/url] separately. Exit the game and follow README.md. For scripted installs, run the old uninstall.cmd before the new install.cmd (PowerShell 7). The death menu works without this component.
 [/list]
 
 [b]Compatibility[/b]
-Supports Repentance, Repentance+ and REPENTOGON. This release was tested in Repentance+ J514 with both languages. The Lua shader fully covers the death paper and Exit/Restart hints without requiring Native Pause; closing the menu restores the native screen. Older runtime paths remain supported but were not all retested in game for this release. [b]Known issue:[/b] holding R to restart in Repentance+ may cause an abnormal fade or instant black screen, even with the menu closed. This shader limitation remains.
+Supports Repentance, Repentance+ and REPENTOGON. Both languages were tested on J514. On J527, pause, item commands and resume were tested in single-player with the Chinese UI. The Lua shader fully covers the death paper and Exit/Restart hints without requiring Native Pause; closing the menu restores the native screen. Older runtime paths remain supported but were not all retested in game for this release. [b]Known issue:[/b] holding R to restart in Repentance+ may cause an abnormal fade or instant black screen, even with the menu closed. This shader limitation remains.
 
 [b]Limits[/b]
 This is a local debug and entertainment tool that changes the current run. Do not use it in daily challenges or online co-op, and back up important saves first. It does not access the network and does not launch external programs. For bug reports, include the game version, DLC/runtime, enabled Mod list and the relevant lines from log.txt.
@@ -200,11 +200,11 @@ This is a local debug and entertainment tool that changes the current run. Do no
 [list]
 [*][b]External Item Descriptions（EID）[/b]：可补全部分额外对象的中文名称与效果；本 Mod 不复制或修改 EID 文件
 [*][b]Mod Config Menu（MCM）[/b]：可选镜像，同步部分基础设置；快捷回溯仅在内置设置配置
-[*][b]原生暂停组件[/b]：另行下载 [url=https://github.com/boyl/isaac-console-mod/releases/tag/native-pause-v0.2.5]native-pause-0.2.5.zip[/url]，可在菜单打开时暂停游戏，包含 J514 兼容修复。完全退出游戏，解压并按包内 README.md 安装。死亡菜单不依赖此组件；订阅创意工坊或下载 Nexus Mod 包都不会自动安装
+[*][b]可选原生暂停组件 0.2.6[/b] 修复 Repentance+ 1.9.7.22（J527）打开菜单时无法自动暂停的问题。请另行下载 [url=https://github.com/boyl/isaac-console-mod/releases/tag/native-pause-v0.2.6]native-pause-0.2.6.zip[/url]，完全退出游戏后按 README.md 安装。使用脚本安装的旧版请先运行旧包的 uninstall.cmd，再运行新版 install.cmd（需 PowerShell 7）。死亡菜单不依赖此组件。
 [/list]
 
 [b]兼容性[/b]
-支持 Repentance、Repentance+ 与 REPENTOGON。本轮中英文均通过 Repentance+ J514 实机验收。死亡菜单由 Lua Shader 绘制，不依赖原生暂停组件；完整覆盖死亡遗书和底部退出、重开提示；关闭菜单后恢复原生界面。保留旧运行时支持，但本轮没有重新实机验证全部旧版本。[b]已知缺陷：[/b]Repentance+ 长按 R 重开可能渐暗异常或瞬间黑屏，即使菜单关闭也可能出现；本次保留此 Shader 缺陷。
+支持 Repentance、Repentance+ 与 REPENTOGON。中英文版曾在 J514 实测。J527 本次使用中文单人局验证了暂停、执行道具命令和恢复。死亡菜单由 Lua Shader 绘制，不依赖原生暂停组件；完整覆盖死亡遗书和底部退出、重开提示；关闭菜单后恢复原生界面。保留旧运行时支持，但本轮没有重新实机验证全部旧版本。[b]已知缺陷：[/b]Repentance+ 长按 R 重开可能渐暗异常或瞬间黑屏，即使菜单关闭也可能出现；本次保留此 Shader 缺陷。
 
 [b]安全及使用限制[/b]
 这是用于本地娱乐、构筑测试和截图录制的调试工具，会改变当前局面。请勿用于每日挑战或在线联机，重要存档建议提前备份。本 Mod 不联网、不启动外部程序。反馈问题时，请提供游戏版本、DLC/运行时、已启用 Mod 列表和 log.txt 相关内容。

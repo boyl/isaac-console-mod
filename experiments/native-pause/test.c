@@ -33,6 +33,9 @@ int main(int argc,char **argv) {
     int (__cdecl *toboolean)(lua_State *,int);
     void (__cdecl *close_lua)(lua_State *);
     void *g1,*g2; int variant; size_t game_size=0;
+    Runtime j527=runtimes[3];
+    j527.name="Repentance+ J527"; j527.console_offset=0x695d8;
+    game_size=j527.console_offset+8;
     if(argc!=2) return 2;
     lua=LoadLibraryA(argv[1]); if(!lua) return 3;
 #define LOAD(name,exported) name=(void *)GetProcAddress(lua,exported)
@@ -45,8 +48,8 @@ int main(int argc,char **argv) {
         if(runtimes[variant].console_offset+8>game_size) game_size=runtimes[variant].console_offset+8;
     L=newstate(); g1=calloc(1,game_size); g2=calloc(1,game_size);
 #define CALL(op) (loadstring(L,"return IsaacConsoleNativePausePrototype(" #op ")"),wrapped_pcall(L,0,1,0,0,0))
-    for(variant=0;variant<sizeof(runtimes)/sizeof(runtimes[0]);variant++) {
-    runtime=&runtimes[variant]; test_game=g1; owned=0; owner_game=0; test_other_pause=0;
+    for(variant=-1;variant<(int)(sizeof(runtimes)/sizeof(runtimes[0]));variant++) {
+    runtime=variant<0?&j527:&runtimes[variant]; test_game=g1; owned=0; owner_game=0; test_other_pause=0;
     update_hook_state=1;
     memset(g1,0,game_size); memset(g2,0,game_size);
     printf("RUNTIME_CONTRACT %s\n",runtime->name);

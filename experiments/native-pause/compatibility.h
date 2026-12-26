@@ -91,6 +91,28 @@ static const char *render_patterns[]={
     "538bdc83ec0883e4f883c404558b6b04896c24048bec6aff68????????64a100000000505381ec78010000a1????????33c58945ec5657508d45f464a3000000008bf1897588"
 };
 
+/* J527 在加载 Game 后有两条条件跳转通向同一段输入分派。
+   验证两个目的地、三次单例读取和输入调用，不跨任意指令寻找指针。 */
+#define J527_CONSOLE_OFFSET 0x695d8
+static unsigned pattern_matches(const PauseImage *,const char *,unsigned *);
+static const char *j527_dispatch=
+    "84d275??83f902740583f90575??85f674??8d8ed8950600e8????????"
+    "8b0d????????8d89d8950600e8????????8b0d????????e8????????";
+static int j527_reference(const PauseImage *image,const Runtime *r) {
+    unsigned load=0,dispatch=0;
+    const unsigned char *p,*q;
+    if(pattern_matches(image,"8b35????????83f9020f85????????85f60f84????????8b86",&load)!=1
+       || pattern_matches(image,j527_dispatch,&dispatch)!=1) return 0;
+    p=image->base+load; q=image->base+dispatch;
+    return load+15+*(int32_t *)(p+11)==dispatch
+        && load+23+*(int32_t *)(p+19)==dispatch
+        && *(uint32_t *)(p+2)==(uintptr_t)image->base+r->game_ptr
+        && *(uint32_t *)(q+31)==*(uint32_t *)(p+2)
+        && *(uint32_t *)(q+48)==*(uint32_t *)(p+2)
+        && dispatch+29+*(int32_t *)(q+25)==r->input
+        && image_range(image,dispatch+46+*(int32_t *)(q+42),1,IMAGE_SCN_MEM_EXECUTE);
+}
+
 /* 证明同一条指令链由 game 全局指针得到 Console 对象，再调用输入入口。
    只允许 mov -> test/jcc/nop -> lea ecx -> call，中间不接受任意寄存器改写。
    Rep 的 Console::_state 在对象内 +0x20，Rep+ 为 +0。 */
@@ -98,6 +120,8 @@ static int has_console_reference(const PauseImage *image,const Runtime *r,int va
     IMAGE_SECTION_HEADER *sections=IMAGE_FIRST_SECTION(image->nt); unsigned s;
     int constructor_found=0,console_call_found=0;
     unsigned object_offset=r->console_offset-(variant==1?0x20:0);
+    if(variant==2 && r->console_offset==J527_CONSOLE_OFFSET)
+        return j527_reference(image,r);
     for(s=0;s<image->nt->FileHeader.NumberOfSections;s++) {
         unsigned start=sections[s].VirtualAddress,size=sections[s].Misc.VirtualSize,i;
         if(!(sections[s].Characteristics&IMAGE_SCN_MEM_EXECUTE) || size<48
@@ -190,24 +214,36 @@ static const Runtime *discover_rep_plus(const PauseImage *image,HMODULE lua) {
     Runtime candidate=runtimes[3]; unsigned reference=0,iat_count=0,i;
     IMAGE_DATA_DIRECTORY iat=image->nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IAT];
     void *pcall=lua?(void *)GetProcAddress(lua,"lua_pcallk"):0;
-    const char *paused="8bd1568b35????????83ba6894060000741a8b8e????????8b86????????3bc8";
+    const char *paused="8bd1568b35????????83ba????????00741a8b8e????????8b86????????3bc8";
     const char *input_ref="8b35????????85f674??8d8e68940600e8????????";
     unsigned paused_count=pattern_matches(image,paused,&candidate.paused);
     unsigned render_count=pattern_matches(image,render_patterns[2],&candidate.render);
-    unsigned reference_count=pattern_matches(image,input_ref,&reference);
+    unsigned reference_count;
+    if(paused_count==1) candidate.console_offset=*(uint32_t *)(image->base+candidate.paused+11);
+    if(candidate.console_offset==J527_CONSOLE_OFFSET) input_ref=j527_dispatch;
+    else if(candidate.console_offset!=runtimes[3].console_offset) {
+        log_event("DISCOVERY rejected reason=unknown_console_field");return 0;
+    }
+    reference_count=pattern_matches(image,input_ref,&reference);
     candidate.name="Repentance+ structural layout"; candidate.sha256="";
     if(paused_count!=1 || render_count!=1 || reference_count!=1) {
         log_detail("DISCOVERY rejected paused=%u render=%u console_reference=%u reason=missing_or_ambiguous",paused_count,render_count,reference_count);
         return 0;
     }
-    candidate.game_ptr=*(uint32_t *)(image->base+reference+2)-(uintptr_t)image->base;
-    candidate.input=reference+21+*(int32_t *)(image->base+reference+17);
-    /* 紧随输入调用的是同一 Game 的 Console 更新，第二处全局引用必须一致。
-       防止把一个被改写但仍指向可写区的地址误认为 Game 单例。 */
-    if(!image_range(image,reference,38,IMAGE_SCN_MEM_EXECUTE)
-       || !match_pattern(image->base+reference+21,"8b0d????????8d8968940600e8")
-       || *(uint32_t *)(image->base+reference+23)!=*(uint32_t *)(image->base+reference+2)) {
-        log_event("DISCOVERY rejected reason=independent_game_reference_mismatch");return 0;
+    if(candidate.console_offset==J527_CONSOLE_OFFSET) {
+        candidate.name="Repentance+ J527 structural layout";
+        candidate.game_ptr=*(uint32_t *)(image->base+reference+31)-(uintptr_t)image->base;
+        candidate.input=reference+29+*(int32_t *)(image->base+reference+25);
+    } else {
+        candidate.game_ptr=*(uint32_t *)(image->base+reference+2)-(uintptr_t)image->base;
+        candidate.input=reference+21+*(int32_t *)(image->base+reference+17);
+        /* 紧随输入调用的是同一 Game 的 Console 更新，第二处全局引用必须一致。
+           防止把一个被改写但仍指向可写区的地址误认为 Game 单例。 */
+        if(!image_range(image,reference,38,IMAGE_SCN_MEM_EXECUTE)
+           || !match_pattern(image->base+reference+21,"8b0d????????8d8968940600e8")
+           || *(uint32_t *)(image->base+reference+23)!=*(uint32_t *)(image->base+reference+2)) {
+            log_event("DISCOVERY rejected reason=independent_game_reference_mismatch");return 0;
+        }
     }
     if(!pcall || iat.Size<4 || iat.Size%4 || !image_range(image,iat.VirtualAddress,iat.Size,IMAGE_SCN_MEM_READ)) {
         log_event("DISCOVERY rejected reason=invalid_lua_IAT_directory");return 0;
